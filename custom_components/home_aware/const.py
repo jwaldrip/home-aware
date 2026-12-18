@@ -2,6 +2,7 @@
 
 DOMAIN = "home_aware"
 LIGHTING = "lighting"
+HVAC_ZONE = "hvac_zone"
 DEFAULTS = {
     "vacancy": 300,
     "hold": 60,

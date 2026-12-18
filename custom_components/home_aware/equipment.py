@@ -11,7 +11,7 @@ DWELL = {"fan": 300, "purifier": 600, "humidifier": 900, "blind": 900, "vent": 9
 
 def evaluate(room):
     cfg, hass, readings = room.cfg, room.hass, room.metrics
-    sleeping = room.signal("sleep")
+    sleeping = room.comfort_sleep()
     temp = readings.get("temperature")
     limits = read_band(hass, cfg, sleeping)
     for scope in ACTUATORS:
@@ -32,8 +32,18 @@ def evaluate(room):
             elevation = value(sun.attributes.get("elevation")) if valid(sun) else None
             reason, plan = plan_blind(target, temp, limits, elevation, sleeping, cfg["shade_position"])
         else:
-            reason, plan = plan_vent(target, temp, limits, hass.states.get(cfg["thermostat"]),
-                                     room.occupied, sleeping, room.now())
+            thermostat = cfg["thermostat"]
+            if room.manager.claimed(thermostat):
+                zone = room.manager.controllers.get(thermostat)
+                if zone is None or not zone.serves(room):
+                    room.report(scope, "idle", reason="no_zone_demand")
+                    continue
+                # An active priority window may explicitly serve a vacant room.
+                occupied = True
+            else:
+                occupied = room.occupied
+            reason, plan = plan_vent(target, temp, limits, hass.states.get(thermostat),
+                                     occupied, sleeping, room.now())
         if plan is None:
             room.report(scope, "idle", reason=reason)
         else:

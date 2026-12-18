@@ -46,16 +46,36 @@ class CoreCase(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         await self.hass.async_block_till_done()
 
-    async def add_room(self, name, options, error=None):
-        area = area_registry.async_get(self.hass).async_create(name)
+    async def start_flow(self, step):
         flow = self.hass.config_entries.flow
         result = await flow.async_init("home_aware", context={"source": "user"})
         self.assertEqual(result.get("step_id"), "user", result)
-        result = await flow.async_configure(result["flow_id"], {"area_id": area.id})
+        self.assertIn(step, result["menu_options"])
+        return await flow.async_configure(result["flow_id"], {"next_step_id": step})
+
+    async def add_room(self, name, options, error=None):
+        area = area_registry.async_get(self.hass).async_create(name)
+        result = await self.start_flow("area")
+        self.assertEqual(result.get("step_id"), "area", result)
+        result = await self.hass.config_entries.flow.async_configure(result["flow_id"], {"area_id": area.id})
         self.assertEqual(result.get("step_id"), "room", result)
-        result = await flow.async_configure(result["flow_id"], options)
+        return await self._submit(result, options, error)
+
+    async def add_zone(self, name, thermostat, rooms, priority, *, error=None, **options):
+        result = await self.start_flow("hvac_zone")
+        self.assertEqual(result.get("step_id"), "hvac_zone", result)
+        return await self._submit(result, {
+            "name": name, "thermostat": thermostat,
+            "rooms": [room.entry.entry_id for room in rooms], "priority": priority.entry.entry_id,
+            **options,
+        }, error)
+
+    async def _submit(self, form, options, error):
+        flow = self.hass.config_entries.flow
+        result = await flow.async_configure(form["flow_id"], options)
         if error:
-            self.assertEqual(result.get("errors"), {"base": error})
+            self.assertEqual(result.get("errors"), {"base": error}, result)
+            flow.async_abort(result["flow_id"])
             return None
         self.assertEqual(result["type"], "create_entry", result)
         await self.settle()

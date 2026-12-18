@@ -36,16 +36,47 @@ def leaves(hass: HomeAssistant, ids, protected=()) -> tuple[str, ...]:
     return tuple(result)
 
 
-def light_plan(hass, cfg, targets, edge, sleeping, now):
-    """Only a genuine entry can turn an off light on."""
+def safe_targets(hass, cfg, targets):
+    """Validate the saved leaf set before every entry, adjustment or wake step."""
     try:
         current = leaves(hass, cfg["lights"], cfg.get("protected", []))
     except ValueError as err:
-        return str(err), None
-    if set(current) != set(targets):
-        return "group_changed", None
+        return str(err)
+    if not current or set(current) != set(targets):
+        return "group_changed"
     if any(not hass.states.is_state(eid, "on") for eid in cfg.get("protected", [])):
-        return "power_unavailable", None
+        return "power_unavailable"
+    return None
+
+
+def color_bounds(attrs):
+    return attrs.get("min_color_temp_kelvin") or 2000, attrs.get("max_color_temp_kelvin") or 6500
+
+
+def light_data(hass, targets, brightness, kelvin):
+    """Only request a color temperature within every tunable bulb's range."""
+    lower, upper = 0, float("inf")
+    for eid in targets:
+        attrs = hass.states.get(eid).attributes
+        if "color_temp" in attrs.get("supported_color_modes", ()):
+            low, high = color_bounds(attrs)
+            lower, upper = max(lower, low), min(upper, high)
+    data = {"brightness_pct": brightness}
+    if lower and lower <= upper:
+        data["color_temp_kelvin"] = min(upper, max(lower, kelvin))
+    return data
+
+
+def sun_fraction(hass):
+    sun = hass.states.get("sun.sun")
+    elevation = value(sun.attributes.get("elevation")) if valid(sun) else None
+    return None if elevation is None else min(1, max(0, (elevation + 6) / 21))
+
+
+def light_plan(hass, cfg, targets, edge, sleeping, now, *, night=False):
+    """Ordinary adaptation never lights an off bulb outside an entry."""
+    if reason := safe_targets(hass, cfg, targets):
+        return reason, None
     lit = [eid for eid in targets if hass.states.is_state(eid, "on")]
     if edge == "exit":
         return ("vacant", Action("light.turn_off", tuple(lit), {})) if lit else ("already_off", None)
@@ -62,36 +93,31 @@ def light_plan(hass, cfg, targets, edge, sleeping, now):
     elif not lit:
         return "already_off", None
 
-    sun = hass.states.get("sun.sun")
-    elevation = value(sun.attributes.get("elevation")) if valid(sun) else None
-    if elevation is None:
-        return "missing_sun", None
-    fraction = min(1, max(0, (elevation + 6) / 21))
-    brightness = round(cfg["night_brightness"] + fraction * (cfg["day_brightness"] - cfg["night_brightness"]))
-    kelvin = round(cfg["night_kelvin"] + fraction * (cfg["day_kelvin"] - cfg["night_kelvin"]))
+    if night:
+        brightness, kelvin = cfg["bedtime_brightness"], cfg["bedtime_kelvin"]
+    else:
+        fraction = sun_fraction(hass)
+        if fraction is None:
+            return "missing_sun", None
+        brightness = round(cfg["night_brightness"] + fraction * (cfg["day_brightness"] - cfg["night_brightness"]))
+        kelvin = round(cfg["night_kelvin"] + fraction * (cfg["day_kelvin"] - cfg["night_kelvin"]))
     selected = []
-    bounds = []
     for eid in targets if edge == "enter" else lit:
         state = hass.states.get(eid)
         a = state.attributes
         temp = "color_temp" in a.get("supported_color_modes", ())
-        low, high = a.get("min_color_temp_kelvin") or 2000, a.get("max_color_temp_kelvin") or 6500
+        low, high = color_bounds(a)
         if edge != "enter":
             if (now - state.last_updated.timestamp() < 15 or a.get("effect") not in (None, "off", "no_effect")
                     or a.get("color_mode") not in ("color_temp", "brightness")):
                 continue
-            diff = abs((a.get("brightness") or 0) / 2.55 - brightness)
+            actual = (a.get("brightness") or 0) / 2.55
+            if night and actual < brightness:
+                continue
+            diff = abs(actual - brightness)
             if diff < 5 and (not temp or abs((a.get("color_temp_kelvin") or 0) - min(high, max(low, kelvin))) < 200):
                 continue
         selected.append(eid)
-        if temp:
-            bounds.append((low, high))
     if not selected:
         return "steady", None
-    data = {"brightness_pct": brightness}
-    if bounds:
-        lower = max(low for low, high in bounds)
-        upper = min(high for low, high in bounds)
-        if lower <= upper:
-            data["color_temp_kelvin"] = min(upper, max(lower, kelvin))
-    return edge, Action("light.turn_on", tuple(selected), data)
+    return edge, Action("light.turn_on", tuple(selected), light_data(hass, selected, brightness, kelvin))

@@ -10,6 +10,10 @@ from homeassistant.core import State
 from .common import Action, valid, value
 from .measurements import convert
 
+_SAFE = {"°F": (50, 89.6), "°C": (10, 32)}
+_AMBIENT = {"°F": (32, 104), "°C": (0, 40)}
+RECOVERY_MARGIN = {"°F": 1, "°C": 0.5}
+
 
 @dataclass(frozen=True, slots=True)
 class Demand:
@@ -22,6 +26,39 @@ class Demand:
     sleep_low: float
     sleep_high: float
     requesting: bool = True
+
+
+def comfort_band(room: Demand, unit: str) -> tuple[float, float] | None:
+    low = value(room.sleep_low if room.sleeping else room.low)
+    high = value(room.sleep_high if room.sleeping else room.high)
+    safe_low, safe_high = _SAFE[unit]
+    if low is None or high is None or low < safe_low or high > safe_high or low + 0.5 > high:
+        return None
+    return low, high
+
+
+def zone_limits(limits: tuple[float, float], unit: str) -> tuple[float, float] | None:
+    floor, ceiling = map(value, limits)
+    if unit not in _SAFE or floor is None or ceiling is None:
+        return None
+    low, high = _SAFE[unit]
+    return (floor, ceiling) if low <= floor < ceiling <= high else None
+
+
+def zone_extremes(rooms: list[Demand], unit: str) -> tuple[float, float, bool]:
+    """Keep known safety crossings even if another sensor drops out mid-run."""
+    low, high = _AMBIENT[unit]
+    coldest, hottest, complete = inf, -inf, bool(rooms)
+    for room in rooms:
+        measured = value(room.temperature)
+        if measured is None:
+            complete = False
+            continue
+        if not low <= measured <= high:
+            complete = False
+        coldest = min(coldest, measured)
+        hottest = max(hottest, measured)
+    return coldest, hottest, complete
 
 
 def _setpoint(requested: float, lower: float, upper: float, minimum: float, step: float) -> float | None:
@@ -41,8 +78,13 @@ def _setpoint(requested: float, lower: float, upper: float, minimum: float, step
 def plan_climate(
     thermostat: State, rooms: list[Demand], base: float, unit: str,
     *, native_grid: tuple[str, float, float] | None = None,
+    limits: tuple[float, float] | None = None,
 ) -> tuple[str, Action | None]:
-    """Offset the manual baseline by at most 3 °F, never the previous proposal."""
+    """Offset the manual baseline by at most 3 °F, never the previous proposal.
+
+    With zone limits, requesting selects the comfort bands to honor. Every
+    member still supplies a mandatory temperature and can trigger a limit.
+    """
     if not valid(thermostat) or thermostat.domain != "climate":
         return "thermostat_unavailable", None
     if thermostat.state not in (HVACMode.HEAT, HVACMode.COOL):
@@ -55,12 +97,9 @@ def plan_climate(
         return "unsupported_target", None
     if unit not in ("°C", "°F") or attrs.get("temperature_unit", unit) != unit:
         return "unit_mismatch", None
-    if unit == "°F":
-        safe_low, safe_high, delta = 50, 89.6, 3
-        ambient_low, ambient_high = 32, 104
-    else:
-        safe_low, safe_high, delta = 10, 32, 5 / 3
-        ambient_low, ambient_high = 0, 40
+    safe_low, safe_high = _SAFE[unit]
+    ambient_low, ambient_high = _AMBIENT[unit]
+    delta = 3 if unit == "°F" else 5 / 3
 
     # Core reports temperatures rounded in system units, but steps in device units.
     native, minimum, maximum = native_grid or (unit, attrs.get("min_temp"), attrs.get("max_temp"))
@@ -79,23 +118,47 @@ def plan_climate(
     # most demanding edge sets the goal; the opposite edge limits other rooms' exposure.
     min_rise, max_rise = -inf, inf
     guard_low, guard_high = -inf, inf
+    at_floor = at_ceiling = False
+    if limits is not None:
+        bounds = zone_limits(limits, unit)
+        if bounds is None:
+            return "invalid_limits", None
+        safe_low, safe_high = bounds
+        coldest, hottest, complete = zone_extremes(rooms, unit)
+        if not complete:
+            return "invalid_room_temperature", None
+        guard_low, guard_high = safe_low - coldest, safe_high - hottest
+        at_floor, at_ceiling = guard_low >= 0, guard_high <= 0
+        if at_floor and at_ceiling:
+            return "conflicting_limits", None
+        if at_floor:
+            min_rise = max(guard_low, RECOVERY_MARGIN[unit])
+        if at_ceiling:
+            max_rise = min(guard_high, -RECOVERY_MARGIN[unit])
+
     for room in rooms:
+        if limits is not None and not room.requesting:
+            continue
         if not isinstance(room.occupied, bool) or not isinstance(room.sleeping, bool):
             return "unknown_presence", None
-        if not room.occupied and not room.sleeping:
+        if limits is None and not room.occupied and not room.sleeping:
             continue
         measured = value(room.temperature)
         if measured is None or not ambient_low <= measured <= ambient_high:
             return "invalid_room_temperature", None
-        low = value(room.sleep_low if room.sleeping else room.low)
-        high = value(room.sleep_high if room.sleeping else room.high)
-        if low is None or high is None or low < safe_low or high > safe_high or low + 0.5 > high:
+        band = comfort_band(room, unit)
+        if band is None:
             return "invalid_comfort_band", None
-        guard_low = max(guard_low, low - measured)
-        guard_high = min(guard_high, high - measured)
+        low, high = band
+        # A hard crossing outranks comfort, including the priority room's.
+        if not at_floor and not at_ceiling:
+            guard_low = max(guard_low, low - measured)
+            guard_high = min(guard_high, high - measured)
         if room.requesting:
-            min_rise = max(min_rise, low - measured)
-            max_rise = min(max_rise, high - measured)
+            if not at_ceiling:
+                min_rise = max(min_rise, low - measured)
+            if not at_floor:
+                max_rise = min(max_rise, high - measured)
 
     lower = max(safe_low, baseline - delta)
     upper = min(safe_high, baseline + delta)
@@ -119,6 +182,15 @@ def plan_climate(
     elif ((baseline > target and baseline > current + guard_high)
           or (baseline < target and baseline < current + guard_low)):
         return "conflicting_demand", None
+
+    if limits is not None:
+        # Even a return to baseline must respect the rooms' remaining headroom.
+        if thermostat.state == HVACMode.HEAT:
+            upper = min(upper, current + guard_high)
+        else:
+            lower = max(lower, current + guard_low)
+        if lower > upper:
+            return "outside_zone_limits", None
 
     tick = _setpoint(requested=convert(requested, unit, native),
                      lower=max(minimum, convert(lower, unit, native)),

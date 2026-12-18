@@ -1,20 +1,104 @@
 {
   "title": "Home Aware",
+  "exceptions": {
+    "zone_owned": {
+      "message": "An HVAC zone controls {thermostat} or has an unresolved handoff. Check the zone and any repairs before enabling room control."
+    }
+  },
+  "issues": {
+    "zone_fault": {
+      "title": "Check the thermostat {thermostat}",
+      "description": "Home Aware could not confirm a safe handoff. Check the thermostat and manually restore a safe mode and target before enabling control again."
+    }
+  },
+  "selector": {
+    "window": {
+      "options": {
+        "all_day": "All day",
+        "scheduled": "Daily schedule"
+      }
+    },
+    "strategy": {
+      "options": {
+        "gentle": "Gentle: adjust the target in the current mode",
+        "forced": "Forced: switch between heating, cooling and off"
+      }
+    },
+    "days": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "plans": {
+      "fields": {
+        "label": { "name": "Plan name" },
+        "calendar": { "name": "Calendar" },
+        "match": { "name": "Event title contains" },
+        "all_day_start": {
+          "name": "Start time for matching all-day events",
+          "description": "Use the local start of school or work. Home Aware subtracts travel and preparation time."
+        },
+        "ready_minutes": { "name": "Time to get ready (minutes)" },
+        "travel_minutes": { "name": "Travel time (minutes)" },
+        "travel_sensor": { "name": "Travel time sensor (minutes)" },
+        "earliest": { "name": "Earliest wake time" },
+        "latest": { "name": "Latest wake time" },
+        "fallback": {
+          "name": "Fallback wake time",
+          "description": "Wake at this time if the calendar is unavailable or has no matching event. Leave blank to skip."
+        },
+        "days": { "name": "Wake on these days" },
+        "present": { "name": "Require this person at home or this signal on" }
+      }
+    }
+  },
   "config": {
     "step": {
       "user": {
+        "title": "Add to Home Aware",
+        "menu_options": {
+          "area": "Add a room",
+          "hvac_zone": "Add an HVAC zone"
+        }
+      },
+      "area": {
         "title": "Add a room",
-        "description": "Each room has its own inputs. You can use the same thermostat in several rooms.",
+        "description": "Choose the Home Assistant area for this room.",
         "data": {
           "area_id": "Area"
         }
       },
+      "hvac_zone": {
+        "title": "Add an HVAC zone",
+        "description": "Select every room this thermostat serves. The priority room can call for heating or cooling even when vacant. Limits apply to every room in {unit}. Control starts off.",
+        "data": {
+          "name": "HVAC zone name",
+          "thermostat": "Thermostat (fixed after setup)",
+          "rooms": "Rooms with temperature sensors",
+          "priority": "Priority room",
+          "window": "Priority window",
+          "start": "Schedule starts (local time)",
+          "end": "Schedule ends (can be the next day)",
+          "strategy": "Control strategy",
+          "floor": "Minimum room temperature",
+          "ceiling": "Maximum room temperature",
+          "heat_to": "Forced heating target",
+          "cool_to": "Forced cooling target",
+          "hold": "Manual hold (minutes, 0 until you resume)"
+        }
+      },
       "room": {
-        "title": "Room inputs and targets",
-        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "title": "{name}: room inputs and targets",
+        "description": "Choose motion sensors or an activity pulse. Wall button events pause automatic lighting. Check the control switches after changing a mapping. New controls start off.",
         "data": {
           "presence": "Motion and occupancy sensors (any on)",
-          "sleep": "Sleep signals (any on)",
+          "sleep": "Bed and sleep signals (any on)",
           "lights": "Dimmable lights or groups",
           "buttons": "Wall button events that pause adaptation",
           "scenes": "Scenes that pause lighting",
@@ -31,7 +115,7 @@
         "sections": {
           "comfort": {
             "name": "Temperature, thermostat and circulation",
-            "description": "Use your Home Assistant temperature unit. Helpers replace the awake limits. Pick the same thermostat for rooms sharing a zone. Disable other setpoint writers before enabling control.",
+            "description": "Use your Home Assistant temperature unit. Helpers replace awake limits. For a named HVAC zone, add a temperature sensor here and choose the room in the zone. A supply vent also needs the same thermostat here. Disable other setpoint writers before enabling control.",
             "data": {
               "temperature": "Room air temperature sensors",
               "thermostat": "Thermostat serving this room",
@@ -70,38 +154,111 @@
               "shade_position": "Hot room position (% open)",
               "vent": "Supply vent (damper)"
             }
+          },
+          "activity": {
+            "name": "Activity and presence",
+            "description": "A door opening or button press can start occupancy. A running device can extend it, but only after someone was present.",
+            "data": {
+              "pulse": "Openings and events that count as presence",
+              "sustain": "Signals that keep the room occupied",
+              "activity_limit": "Maximum extension after activity (minutes)"
+            }
+          },
+          "night": {
+            "name": "Bedtime and sleep",
+            "description": "Set both times for dimmer lighting before sleep. A bed sensor or a matching media player favorite signals actual sleep.",
+            "data": {
+              "bedtime": "Bedtime",
+              "night_end": "End bedtime lighting",
+              "bedtime_when": "Require this signal for tonight's stay",
+              "morning_when": "Require this signal in the morning for last night's stay",
+              "bedtime_brightness": "Bedtime brightness (%)",
+              "bedtime_kelvin": "Bedtime color temperature (K)",
+              "sleep_source": "Sleep sound player (such as Hatch)",
+              "sleep_attribute": "Player attribute",
+              "sleep_value": "Value that signals sleep"
+            }
+          },
+          "wake": {
+            "name": "Wake plans and alarm",
+            "description": "The earliest eligible plan wins. Choose a calendar, an explicit fallback wake time or both. Wake lighting and the alarm script have separate control switches.",
+            "data": {
+              "plans": "Wake plans",
+              "ramp_minutes": "Light fade-in (minutes, 0 for instant)",
+              "wake_brightness": "Wake brightness (%)",
+              "alarm_script": "Alarm script"
+            }
           }
         }
       }
     },
     "error": {
-      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "no_presence": "Choose a motion or occupancy sensor, or add a pulse under Activity and presence.",
+      "invalid_bedtime": "Set both bedtime and its end to different times, or clear both.",
+      "invalid_sleep": "Enter the player's attribute and the value that signals sleep.",
+      "invalid_plan": "Give each wake plan a name, at least one day and either a calendar or a fallback wake time.",
+      "invalid_wake_window": "Earliest must be before latest. Keep the fallback wake time inside that window.",
+      "invalid_minutes": "Enter whole minutes for preparation and travel.",
+      "invalid_time": "Enter a local time in hours and minutes, with optional seconds.",
+      "invalid_name": "Enter a name for the HVAC zone.",
+      "invalid_rooms": "Choose one or more distinct rooms with temperature sensors.",
+      "invalid_priority": "Choose a priority room from the rooms you checked.",
+      "invalid_window": "Choose different start and end times for the schedule.",
+      "duplicate_thermostat": "This thermostat already has an HVAC zone. Configure that zone instead.",
+      "zone_overlap": "A room can belong to only one HVAC zone.",
+      "wrong_thermostat": "Choose the thermostat that serves this room's HVAC zone or clear the room's thermostat.",
+      "unlisted_room": "Include every room already using this thermostat. For a new room, save it without a thermostat first, then add it to the HVAC zone.",
+      "invalid_targets": "Keep both forced targets inside the room limits, with cooling below heating.",
+      "unsupported_thermostat": "Forced control needs an available thermostat that lists heat, cool and off.",
+      "unsupported_targets": "The thermostat must report a temperature range that includes both forced targets.",
       "protected_light": "A protected relay is in this light selection.",
       "missing_light": "A light or group member is unavailable. Check the selection.",
       "invalid_group": "Select individual bulbs if a group hides its members, is empty, is recursive or contains a non-light.",
       "power_relay": "Select dimmable bulbs, not on/off power relays.",
       "already_owned": "Choose a separate device for each room and role, except shared thermostats.",
       "invalid_band": "Each upper limit must be greater than its lower limit.",
-      "needs_temperature": "Add a temperature sensor for comfort or cover control.",
+      "needs_temperature": "Add a temperature sensor for HVAC zones, comfort or cover control.",
       "needs_thermostat": "Add the thermostat supplying this vent.",
       "needs_particles": "A particle purifier needs a PM2.5 sensor.",
       "needs_humidity": "Choose a room humidity sensor.",
       "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
-      "feedback": "Use original sensor inputs rather than Home Aware outputs."
+      "feedback": "Choose inputs other than Home Aware outputs and protected relays."
     },
     "abort": {
-      "already_configured": "This area already has an entry. Use Configure to edit it.",
-      "missing_area": "That area no longer exists."
+      "already_configured": "This area or thermostat already has an entry. Use Configure to edit it.",
+      "missing_area": "That area no longer exists.",
+      "no_rooms": "Add a Home Aware room with a temperature sensor before creating an HVAC zone."
     }
   },
   "options": {
+    "abort": {
+      "no_rooms": "Add a room with a temperature sensor before editing this HVAC zone."
+    },
     "step": {
+      "hvac_zone": {
+        "title": "{name}: HVAC zone",
+        "description": "Thermostat: {thermostat}. The priority room can call for heating or cooling even when vacant. Limits apply to every room in {unit}.",
+        "data": {
+          "name": "HVAC zone name",
+          "rooms": "Rooms with temperature sensors",
+          "priority": "Priority room",
+          "window": "Priority window",
+          "start": "Schedule starts (local time)",
+          "end": "Schedule ends (can be the next day)",
+          "strategy": "Control strategy",
+          "floor": "Minimum room temperature",
+          "ceiling": "Maximum room temperature",
+          "heat_to": "Forced heating target",
+          "cool_to": "Forced cooling target",
+          "hold": "Manual hold (minutes, 0 until you resume)"
+        }
+      },
       "room": {
-        "title": "Room inputs and targets",
-        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "title": "{name}: room inputs and targets",
+        "description": "Choose motion sensors or an activity pulse. Wall button events pause automatic lighting. Check the control switches after changing a mapping. New controls start off.",
         "data": {
           "presence": "Motion and occupancy sensors (any on)",
-          "sleep": "Sleep signals (any on)",
+          "sleep": "Bed and sleep signals (any on)",
           "lights": "Dimmable lights or groups",
           "buttons": "Wall button events that pause adaptation",
           "scenes": "Scenes that pause lighting",
@@ -118,7 +275,7 @@
         "sections": {
           "comfort": {
             "name": "Temperature, thermostat and circulation",
-            "description": "Use your Home Assistant temperature unit. Helpers replace the awake limits. Pick the same thermostat for rooms sharing a zone. Disable other setpoint writers before enabling control.",
+            "description": "Use your Home Assistant temperature unit. Helpers replace awake limits. For a named HVAC zone, add a temperature sensor here and choose the room in the zone. A supply vent also needs the same thermostat here. Disable other setpoint writers before enabling control.",
             "data": {
               "temperature": "Room air temperature sensors",
               "thermostat": "Thermostat serving this room",
@@ -157,24 +314,75 @@
               "shade_position": "Hot room position (% open)",
               "vent": "Supply vent (damper)"
             }
+          },
+          "activity": {
+            "name": "Activity and presence",
+            "description": "A door opening or button press can start occupancy. A running device can extend it, but only after someone was present.",
+            "data": {
+              "pulse": "Openings and events that count as presence",
+              "sustain": "Signals that keep the room occupied",
+              "activity_limit": "Maximum extension after activity (minutes)"
+            }
+          },
+          "night": {
+            "name": "Bedtime and sleep",
+            "description": "Set both times for dimmer lighting before sleep. A bed sensor or a matching media player favorite signals actual sleep.",
+            "data": {
+              "bedtime": "Bedtime",
+              "night_end": "End bedtime lighting",
+              "bedtime_when": "Require this signal for tonight's stay",
+              "morning_when": "Require this signal in the morning for last night's stay",
+              "bedtime_brightness": "Bedtime brightness (%)",
+              "bedtime_kelvin": "Bedtime color temperature (K)",
+              "sleep_source": "Sleep sound player (such as Hatch)",
+              "sleep_attribute": "Player attribute",
+              "sleep_value": "Value that signals sleep"
+            }
+          },
+          "wake": {
+            "name": "Wake plans and alarm",
+            "description": "The earliest eligible plan wins. Choose a calendar, an explicit fallback wake time or both. Wake lighting and the alarm script have separate control switches.",
+            "data": {
+              "plans": "Wake plans",
+              "ramp_minutes": "Light fade-in (minutes, 0 for instant)",
+              "wake_brightness": "Wake brightness (%)",
+              "alarm_script": "Alarm script"
+            }
           }
         }
       }
     },
     "error": {
-      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "no_presence": "Choose a motion or occupancy sensor, or add a pulse under Activity and presence.",
+      "invalid_bedtime": "Set both bedtime and its end to different times, or clear both.",
+      "invalid_sleep": "Enter the player's attribute and the value that signals sleep.",
+      "invalid_plan": "Give each wake plan a name, at least one day and either a calendar or a fallback wake time.",
+      "invalid_wake_window": "Earliest must be before latest. Keep the fallback wake time inside that window.",
+      "invalid_minutes": "Enter whole minutes for preparation and travel.",
+      "invalid_time": "Enter a local time in hours and minutes, with optional seconds.",
+      "invalid_name": "Enter a name for the HVAC zone.",
+      "invalid_rooms": "Choose one or more distinct rooms with temperature sensors.",
+      "invalid_priority": "Choose a priority room from the rooms you checked.",
+      "invalid_window": "Choose different start and end times for the schedule.",
+      "duplicate_thermostat": "This thermostat already has an HVAC zone. Configure that zone instead.",
+      "zone_overlap": "A room can belong to only one HVAC zone.",
+      "wrong_thermostat": "Choose the thermostat that serves this room's HVAC zone or clear the room's thermostat.",
+      "unlisted_room": "Include every room already using this thermostat. For a new room, save it without a thermostat first, then add it to the HVAC zone.",
+      "invalid_targets": "Keep both forced targets inside the room limits, with cooling below heating.",
+      "unsupported_thermostat": "Forced control needs an available thermostat that lists heat, cool and off.",
+      "unsupported_targets": "The thermostat must report a temperature range that includes both forced targets.",
       "protected_light": "A protected relay is in this light selection.",
       "missing_light": "A light or group member is unavailable. Check the selection.",
       "invalid_group": "Select individual bulbs if a group hides its members, is empty, is recursive or contains a non-light.",
       "power_relay": "Select dimmable bulbs, not on/off power relays.",
       "already_owned": "Choose a separate device for each room and role, except shared thermostats.",
       "invalid_band": "Each upper limit must be greater than its lower limit.",
-      "needs_temperature": "Add a temperature sensor for comfort or cover control.",
+      "needs_temperature": "Add a temperature sensor for HVAC zones, comfort or cover control.",
       "needs_thermostat": "Add the thermostat supplying this vent.",
       "needs_particles": "A particle purifier needs a PM2.5 sensor.",
       "needs_humidity": "Choose a room humidity sensor.",
       "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
-      "feedback": "Use original sensor inputs rather than Home Aware outputs."
+      "feedback": "Choose inputs other than Home Aware outputs and protected relays."
     }
   }
 }

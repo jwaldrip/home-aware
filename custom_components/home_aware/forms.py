@@ -1,16 +1,23 @@
-"""Home Assistant selectors for the room's optional environmental controls."""
+"""Native room selectors and validation shared by setup and options."""
 
 import probatio as vol
 
+from homeassistant.const import WEEKDAYS
 from homeassistant.data_entry_flow import section
-from homeassistant.helpers import device_registry as dr, entity_registry as er, selector
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er, selector
 
+from .common import value
 from .const import DOMAIN
 from .covers import BLINDS
 from .measurements import METRICS
 
 ACTUATORS = ("fan", "purifier", "humidifier", "blind", "vent")
-GROUPS = ("comfort", "air", "covers")
+GROUPS = ("comfort", "air", "covers", "activity", "night", "wake")
+SIGNALS = ["binary_sensor", "input_boolean", "switch"]
+PLAN_DEFAULTS = {
+    "ready_minutes": 0, "travel_minutes": 0,
+    "earliest": "04:00:00", "latest": "11:00:00", "days": WEEKDAYS,
+}
 
 
 def entities(domain, multiple=True, device_class=None):
@@ -22,6 +29,30 @@ def entities(domain, multiple=True, device_class=None):
 
 def number(low, high, step=1):
     return selector.selector({"number": {"min": low, "max": high, "step": step, "mode": "box"}})
+
+
+def plan_selector():
+    fields = {
+        "label": selector.TextSelector(),
+        "calendar": entities("calendar", False),
+        "match": selector.TextSelector(),
+        "all_day_start": selector.TimeSelector(),
+        "ready_minutes": number(0, 240),
+        "travel_minutes": number(0, 240),
+        "travel_sensor": entities("sensor", False),
+        "earliest": selector.TimeSelector(),
+        "latest": selector.TimeSelector(),
+        "fallback": selector.TimeSelector(),
+        "days": selector.SelectSelector({"options": WEEKDAYS, "multiple": True, "translation_key": "days"}),
+        "present": entities([*SIGNALS, "person"], False),
+    }
+    rows = {name: {"selector": field} for name, field in fields.items()}
+    rows["label"]["required"] = True
+    for key, default in PLAN_DEFAULTS.items():
+        rows[key]["default"] = default
+    return selector.ObjectSelector({
+        "fields": rows, "multiple": True, "label_field": "label", "translation_key": "plans",
+    })
 
 
 def optional_sections(unit, initial):
@@ -56,8 +87,30 @@ def optional_sections(unit, initial):
         vol.Required("shade_position", default=20): number(0, 95),
         vol.Optional("vent"): entities("cover", False, "damper"),
     }
+    activity = {
+        vol.Optional("pulse"): entities(["binary_sensor", "event"]),
+        vol.Optional("sustain"): entities(SIGNALS),
+        vol.Required("activity_limit", default=120): number(1, 240),
+    }
+    night = {
+        vol.Optional("bedtime"): selector.TimeSelector(),
+        vol.Optional("night_end"): selector.TimeSelector(),
+        vol.Optional("bedtime_when"): entities(SIGNALS, False),
+        vol.Optional("morning_when"): entities(SIGNALS, False),
+        vol.Required("bedtime_brightness", default=10): number(1, 100),
+        vol.Required("bedtime_kelvin", default=2200): number(1500, 9000),
+        vol.Optional("sleep_source"): entities("media_player", False),
+        vol.Required("sleep_attribute", default="current_favorite_name"): selector.TextSelector(),
+        vol.Required("sleep_value", default="Hush"): selector.TextSelector(),
+    }
+    wake = {
+        vol.Optional("plans"): plan_selector(),
+        vol.Required("ramp_minutes", default=15): number(0, 60),
+        vol.Required("wake_brightness", default=50): number(1, 100),
+        vol.Optional("alarm_script"): entities("script", False),
+    }
     result = {}
-    for name, fields in zip(GROUPS, (comfort, air, covers), strict=True):
+    for name, fields in zip(GROUPS, (comfort, air, covers, activity, night, wake), strict=True):
         schema = vol.Schema(fields)
         # The frontend uses the parent default before child defaults or
         # suggested values. Include saved settings and area suggestions here.
@@ -94,6 +147,60 @@ def suggestions(hass, area):
     return result
 
 
+def normalize_times(settings, *keys):
+    """Store wall times in a single format, including values entered without seconds."""
+    for key in keys:
+        if key in settings:
+            raw = settings[key]
+            if not isinstance(raw, str) or raw.count(":") not in (1, 2):
+                raise ValueError("invalid_time")
+            settings[key] = cv.time(raw).isoformat()
+
+
+def normalize_plan(row):
+    # Core validates the selectors in each object but returns the original row,
+    # without applying defaults or coercing values from number inputs.
+    plan = {**PLAN_DEFAULTS, **row}
+    plan["label"] = plan["label"].strip()
+    if not plan["label"] or not plan["days"] or not (plan.get("calendar") or plan.get("fallback")):
+        raise ValueError("invalid_plan")
+    normalize_times(plan, "earliest", "latest", "fallback", "all_day_start")
+    if plan["earliest"] >= plan["latest"] or (
+        "fallback" in plan and not plan["earliest"] <= plan["fallback"] <= plan["latest"]
+    ):
+        raise ValueError("invalid_wake_window")
+    for key in ("ready_minutes", "travel_minutes"):
+        minutes = value(plan[key])
+        if minutes is None or not minutes.is_integer():
+            raise ValueError("invalid_minutes")
+        plan[key] = int(minutes)
+    return plan
+
+
+def validate_routines(cfg):
+    cfg.setdefault("presence", [])
+    if not cfg["presence"] and not cfg.get("activity", {}).get("pulse"):
+        raise ValueError("no_presence")
+    night = dict(cfg.get("night", {}))
+    normalize_times(night, "bedtime", "night_end")
+    if "bedtime" in night or "night_end" in night:
+        if not night.get("bedtime") or not night.get("night_end") or night["bedtime"] == night["night_end"]:
+            raise ValueError("invalid_bedtime")
+    if night.get("sleep_source") and not (night["sleep_attribute"].strip() and night["sleep_value"].strip()):
+        raise ValueError("invalid_sleep")
+    if night:
+        cfg["night"] = night
+    wake = cfg.get("wake", {})
+    if "plans" in wake:
+        cfg["wake"] = {**wake, "plans": [normalize_plan(row) for row in wake["plans"]]}
+
+
+def reject_feedback(hass, ids):
+    registry = er.async_get(hass)
+    if any((entry := registry.async_get(eid)) and entry.platform == DOMAIN for eid in ids):
+        raise ValueError("feedback")
+
+
 def validate_equipment(hass, cfg):
     if (cfg["low"] >= cfg["high"] or cfg["sleep_low"] >= cfg["sleep_high"]
             or cfg["humidity_low"] >= cfg["humidity_high"]):
@@ -114,9 +221,13 @@ def validate_equipment(hass, cfg):
             state = hass.states.get(eid)
             if state is None or state.attributes.get("device_class") not in allowed:
                 raise ValueError("unsafe_cover")
-    registry = er.async_get(hass)
-    for item in cfg.values():
-        for eid in item if isinstance(item, list) else [item]:
-            if isinstance(eid, str) and (entity := registry.async_get(eid)) and entity.platform == DOMAIN:
-                raise ValueError("feedback")
+    ids = (eid for key, item in cfg.items() if key not in ("sleep_attribute", "sleep_value", "plans")
+           for eid in (item if isinstance(item, list) else [item]) if isinstance(eid, str))
+    reject_feedback(hass, ids)
+    plans = cfg.get("plans", ())
+    reject_feedback(hass, (row[key] for row in plans for key in ("calendar", "travel_sensor", "present") if key in row))
+    gates = {*cfg.get("sustain", ()), *cfg.get("sleep", ()), cfg.get("bedtime_when"), cfg.get("morning_when")}
+    gates.update(row.get("present") for row in plans)
+    if gates.intersection(cfg.get("protected", ())):
+        raise ValueError("feedback")
     return set(outputs)

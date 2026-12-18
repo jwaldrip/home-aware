@@ -1,13 +1,15 @@
 """One setpoint owner and one persistent baseline per physical thermostat."""
 
 from homeassistant.components.climate import DATA_COMPONENT
+from homeassistant.config_entries import ConfigEntryChange, SIGNAL_CONFIG_ENTRY_CHANGED
 from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
 from .climate_policy import Demand, plan_climate
 from .common import valid, value
-from .const import DOMAIN
+from .const import DOMAIN, HVAC_ZONE
 from .measurements import convert, read_band
 
 CLIMATE = "climate"
@@ -15,11 +17,57 @@ CLIMATE = "climate"
 
 class Zones:
     def __init__(self, hass):
+        self.hass = hass
         self.store = Store(hass, 1, f"{DOMAIN}.thermostats", atomic_writes=True)
         self.zones = {}
+        self.controllers = {}
+        self.rooms = {}
 
     async def load(self):
         self.data = await self.store.async_load() or {}
+        self.sync_claims()
+        async_dispatcher_connect(self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self.entry_changed)
+
+    @callback
+    def entry_changed(self, change, entry):
+        if entry.domain != DOMAIN or change == ConfigEntryChange.UPDATED:
+            return
+        if entry.data.get("kind") == HVAC_ZONE:
+            self.sync_claims()
+        else:
+            self.notify(entry.entry_id)
+
+    def sync_claims(self):
+        # A disabled or failed zone still owns its thermostat. A room that
+        # missed the handoff while unloaded cannot inherit the old permission.
+        owners = {entry.data["thermostat"]: entry.entry_id
+                  for entry in self.hass.config_entries.async_entries(DOMAIN)
+                  if entry.data.get("kind") == HVAC_ZONE}
+        for eid in self.data.keys() | owners.keys():
+            data = self.data.setdefault(eid, {})
+            if data.get("owner") == owners.get(eid):
+                continue
+            data["owner"] = owners.get(eid)
+            data["epoch"] = data.get("epoch", 0) + 1
+            for key in ("base", "expected", "observed", "display"):
+                data.pop(key, None)
+            if zone := self.zones.get(eid):
+                for room in zone.rooms:
+                    room.check_owner()
+            self.save()
+
+    def claimed(self, eid):
+        data = self.data.get(eid, {})
+        return bool(data.get("owner") or data.get("fault"))
+
+    def notify(self, room_id):
+        for controller in self.controllers.values():
+            if room_id in controller.members:
+                controller.schedule()
+
+    def register(self, room):
+        self.rooms[room.entry.entry_id] = room
+        self.notify(room.entry.entry_id)
 
     def attach(self, room, eid):
         if eid not in self.zones:
@@ -29,6 +77,8 @@ class Zones:
         return zone
 
     def detach(self, room):
+        self.rooms.pop(room.entry.entry_id, None)
+        self.notify(room.entry.entry_id)
         if zone := room.zone:
             zone.rooms.remove(room)
             if not zone.rooms:
@@ -52,6 +102,8 @@ class Zone:
             self.pending = self.rooms[0].hass.loop.call_soon(self.evaluate)
 
     def override(self, source):
+        if self.owner.claimed(self.eid):
+            return
         self.data.pop("expected", None)
         if source not in ("service_failed", "unconfirmed_setpoint"):
             self.data.pop("base", None)
@@ -71,7 +123,7 @@ class Zone:
         return True
 
     def observe(self, old, new):
-        if not valid(old) or not valid(new):
+        if self.owner.claimed(self.eid) or not valid(old) or not valid(new):
             return
         target = value(new.attributes.get("temperature"))
         preset_changed = new.attributes.get("preset_mode") != old.attributes.get("preset_mode")
@@ -86,7 +138,7 @@ class Zone:
         low, high = read_band(hass, cfg, False)
         sleep_low, sleep_high = read_band(hass, cfg, True)
         return Demand(room.area, room.metrics.get("temperature"), low, high, room.occupied,
-                      room.signal("sleep"), sleep_low, sleep_high, requesting)
+                      room.comfort_sleep(), sleep_low, sleep_high, requesting)
 
     @callback
     def evaluate(self):
@@ -103,6 +155,9 @@ class Zone:
                 if not room.held(CLIMATE):
                     room.report(CLIMATE, "blocked", reason=reason)
 
+        if self.owner.claimed(self.eid):
+            explain("zone_owned")
+            return
         if not valid(state) or state.state not in ("heat", "cool"):
             explain("unsupported_or_off")
             return

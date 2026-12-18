@@ -11,15 +11,17 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 
 from . import equipment
 from .air import advisories
-from .common import valid
+from .awareness import Awareness
+from .common import changes_thermostat, service_targets, valid
 from .const import DOMAIN, LIGHTING
+from .corrections import Corrections
 from .forms import ACTUATORS, flatten
-from .lighting import light_plan
+from .lighting import light_plan, safe_targets
 from .measurements import METRICS, measure
+from .wake import Wake
 from .zone import CLIMATE
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,12 +33,19 @@ class Room:
         self.entry = entry
         self.cfg = flatten(entry.options)
         self.area = entry.data["area_id"]
+        self.manager = hass.data[DOMAIN]
+        self.wake = None
         self.bulbs = tuple(self.cfg.get("bulbs", ()))
         self.scopes = {LIGHTING: self.bulbs} if self.bulbs else {}
         self.equipment = {self.cfg[k]: k for k in ACTUATORS if self.cfg.get(k)}
         self.scopes.update({k: (eid,) for eid, k in self.equipment.items()})
         if thermostat := self.cfg.get("thermostat"):
             self.scopes[CLIMATE] = (thermostat,)
+        if self.cfg.get("plans"):
+            if self.bulbs:
+                self.scopes["wake"] = self.bulbs
+            if script := self.cfg.get("alarm_script"):
+                self.scopes["alarm"] = (script,)
         self.zone = None
         self.environment_pending = None
         self.metrics = {metric: None for metric in METRICS if self.cfg.get(metric)}
@@ -59,15 +68,37 @@ class Room:
         self.saved = await self.store.async_load() or {}
         # A new mapping must never inherit permission to operate new equipment.
         if self.saved.get("mapping") != dict(self.cfg):
-            self.saved = {"mapping": dict(self.cfg), "active": {}, "holds": {}, "last": {}}
+            self.saved = {"mapping": dict(self.cfg), "active": {}, "holds": {}, "last": {},
+                          "wake_ledger": self.saved.get("wake_ledger", {})}
         self.active = self.saved["active"]
         self.holds = self.saved["holds"]
         self.last = self.saved["last"]
-        self.occupied = self.signal("presence")
+        self.awareness = Awareness(self)
+        self.corrections = Corrections(self)
+        if self.cfg.get("plans"):
+            self.wake = Wake(self)
+        self.check_owner()
+        self.occupied = self.awareness.presence()
         self.read_metrics()
         for scope in list(self.holds):
             if self.held(scope):
                 self.decisions[scope] = ("held", self.holds[scope])
+
+    def check_owner(self):
+        if not (eid := self.cfg.get("thermostat")):
+            return
+        epoch = self.manager.data.get(eid, {}).get("epoch", 0)
+        claimed = self.manager.claimed(eid)
+        if claimed or self.saved.get("epoch", 0) != epoch:
+            self.cancel_write(CLIMATE)
+            self.active[CLIMATE] = False
+            self.saved["epoch"] = epoch
+            self.save()
+            self.report(CLIMATE, "blocked", reason="zone_owned" if claimed else "owner_changed")
+
+    def comfort_sleep(self):
+        actual = self.awareness.sleeping()
+        return actual if actual is not False else self.awareness.night()
 
     def start(self):
         self.cancels.append(async_at_started(self.hass, self._started))
@@ -75,13 +106,17 @@ class Room:
     @callback
     def _started(self, hass):
         self.closed = False
-        self.occupied = self.signal("presence")
+        self.occupied = self.awareness.presence()
         self.last_occupied = self.occupied
+        self.last_night = self.awareness.night()
         if CLIMATE in self.scopes:
             self.zone = hass.data[DOMAIN].attach(self, self.cfg["thermostat"])
         watched = {eid for key in ("presence", "sleep", "buttons", "protected", "lights", "bulbs", *self.metrics)
                    for eid in self.cfg.get(key, ())}
         watched.update(self.equipment)
+        watched.update(self.awareness.watched)
+        if self.wake:
+            watched.update(self.wake.watched)
         watched.update(self.cfg[k] for k in ("low_helper", "high_helper", "thermostat", "climate_enabled")
                        if self.cfg.get(k))
         self.cancels.extend((
@@ -93,11 +128,16 @@ class Room:
         self.read_metrics()
         if self.occupied is False and self.holds:
             self.start_vacancy_timer()
+        self.manager.register(self)
+        if self.wake:
+            self.wake.start()
         self.update()
 
     async def stop(self):
         self.closed = True
-        self.hass.data[DOMAIN].detach(self)
+        self.manager.detach(self)
+        if self.wake:
+            await self.wake.stop()
         if self.environment_pending:
             self.environment_pending.cancel()
         for cancel in self.cancels:
@@ -144,6 +184,7 @@ class Room:
         equipment.evaluate(self)
         if self.zone:
             self.zone.schedule()
+        self.manager.notify(self.entry.entry_id)
         self.update()
 
     def update(self):
@@ -156,8 +197,16 @@ class Room:
             self.update()
 
     async def enable(self, scope, enabled):
+        if enabled and scope == CLIMATE:
+            eid = self.cfg["thermostat"]
+            if self.manager.claimed(eid):
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="zone_owned",
+                                         translation_placeholders={"thermostat": eid})
+            self.saved["epoch"] = self.manager.data.get(eid, {}).get("epoch", 0)
         self.active[scope] = enabled
         if not enabled:
+            if self.wake and scope in (LIGHTING, "wake"):
+                self.wake.manual()
             self.cancel_write(scope)
         if self.held(scope):
             self.update()
@@ -175,7 +224,7 @@ class Room:
             self.settling.clear()
         if (task := self.jobs.get(scope)) and task is not asyncio.current_task():
             task.cancel()
-        for eid in self.scopes[scope]:
+        for eid in self.scopes.get(scope, ()):
             self.expected.pop(eid, None)
 
     def held(self, scope):
@@ -188,6 +237,8 @@ class Room:
         return True
 
     def pause(self, scope, source):
+        if scope == LIGHTING and self.wake:
+            self.wake.manual()
         self.cancel_write(scope)
         minutes = self.cfg["hold"]
         self.holds[scope] = {"source": source, "until": self.now() + minutes * 60 if minutes else None}
@@ -211,39 +262,16 @@ class Room:
         domain, service = data["domain"], data["service"]
         if domain not in ("light", "homeassistant", "fan", "cover", "humidifier", "climate", "scene"):
             return
-        if domain == "homeassistant" and service not in ("turn_on", "turn_off", "toggle"):
-            return
         if any(event.context.id == expected[0] for expected in self.expected.values()):
             return
-        target = data["service_data"]
-        if domain == "scene" and service == "apply":
-            ids = set(target.get("entities", {}))
-        else:
-            selected = async_extract_referenced_entity_ids(self.hass, TargetSelection(target))
-            ids = selected.referenced | selected.indirectly_referenced
-            if "all" in ids:
-                ids = set(self.hass.states.async_entity_ids(None if domain == "homeassistant" else domain))
-            if domain != "homeassistant":
-                ids = {eid for eid in ids if eid.startswith(domain + ".")}
-            if domain == "scene":
-                if service != "turn_on":
-                    return
-                scenes = ids
-                ids = set()
-                if self.bulbs and scenes.intersection(self.cfg.get("scenes", ())):
-                    self.pause(LIGHTING, service)
-                for scene in scenes:
-                    if state := self.hass.states.get(scene):
-                        members = state.attributes.get("entity_id") or ()
-                        ids.update([members] if isinstance(members, str) else members)
+        ids = service_targets(self.hass, data)
         if (self.zone and self.zone.rooms[0] is self and self.zone.eid in ids
-                and (domain == "scene" or service in ("set_temperature", "set_hvac_mode", "set_preset_mode",
-                                                       "turn_on", "turn_off", "toggle"))
-                and event.context.id != self.zone.own_context):
+                and changes_thermostat(data) and event.context.id != self.zone.own_context):
             self.zone.override(service)
         for eid in ids.intersection(self.equipment):
             self.pause(self.equipment[eid], service)
-        if self.bulbs and ids.intersection((*self.bulbs, *self.cfg["lights"])):
+        if self.bulbs and ids.intersection((*self.bulbs, *self.cfg["lights"], *self.cfg.get("scenes", ()))):
+            self.corrections.called(ids, data, event.context)
             self.pause(LIGHTING, service)
 
     def own_light(self, state):
@@ -266,7 +294,9 @@ class Room:
         if timer := self.settling.pop(eid, None):
             timer.cancel()
         if self.own_light(state):
-            if state.state == "on" and self.occupied is False and LIGHTING not in self.jobs:
+            self.corrections.confirmed(state)
+            if (state.state == "on" and self.occupied is False and LIGHTING not in self.jobs
+                    and not (self.wake and self.wake.suppress_lighting())):
                 self.schedule("exit")
             return
         # A power report may precede brightness or color. Never defer an off
@@ -288,11 +318,17 @@ class Room:
         if self.closed:
             return
         eid, old, new = (event.data[k] for k in ("entity_id", "old_state", "new_state"))
+        self.awareness.changed(eid, old, new)
+        if self.wake:
+            self.wake.changed(eid, old, new)
         if eid in self.cfg.get("buttons", ()):
             if self.bulbs and old and valid(new) and old.state != new.state and new.attributes.get("event_type"):
+                self.corrections.button()
                 self.pause(LIGHTING, eid)
         elif eid in self.bulbs or eid in self.equipment:
             if not valid(new):
+                if eid in self.bulbs:
+                    self.corrections.manual(eid, old, new)
                 if valid(old):
                     self.before_outage[eid] = old
             else:
@@ -302,15 +338,17 @@ class Room:
                 if valid(previous) and (previous.state != new.state or any(
                         previous.attributes.get(k) != new.attributes.get(k) for k in keys)):
                     if eid in self.bulbs:
+                        if not self.own_light(new):
+                            self.corrections.manual(eid, previous, new)
                         self.observe_light(eid, new)
                     elif not equipment.matches(new, self.expected.get(eid), self.now()):
                         self.pause(self.equipment[eid], eid)
         elif self.zone and eid == self.zone.eid:
             if self.zone.rooms[0] is self:
                 self.zone.observe(old, new)
-        elif eid in self.cfg["presence"]:
+        if eid in self.cfg.get("presence", ()) or eid in self.awareness.watched:
             self.presence_changed()
-        if eid in self.cfg.get("sleep", ()) and self.bulbs and self.signal("sleep") is not False:
+        if self.bulbs and self.awareness.sleeping() is not False and LIGHTING in self.jobs:
             if any(e in self.expected and self.expected[e][2].service == "light.turn_on" for e in self.bulbs):
                 self.cancel_write(LIGHTING)
         if eid not in self.bulbs and eid not in self.cfg.get("buttons", ()):
@@ -322,7 +360,7 @@ class Room:
             self.vacancy_cancel = async_call_later(self.hass, self.cfg["vacancy"], self.vacated)
 
     def presence_changed(self):
-        signal = self.signal("presence")
+        signal = self.awareness.presence()
         if signal is False and (self.last_occupied or self.holds):
             self.occupied = self.last_occupied
             self.start_vacancy_timer()
@@ -339,7 +377,7 @@ class Room:
     @callback
     def vacated(self, _now):
         self.vacancy_cancel = None
-        if not self.closed and self.signal("presence") is False:
+        if not self.closed and self.awareness.presence() is False:
             self.occupied = self.last_occupied = False
             self.resume()
             self.schedule("exit")
@@ -352,8 +390,15 @@ class Room:
         for scope in list(self.holds):
             if not self.held(scope):
                 self.report(scope, "idle")
+        self.awareness.tick()
+        self.presence_changed()
+        self.corrections.tick()
+        if self.wake:
+            self.wake.tick()
         self.schedule_environment()
-        if self.now() >= self.next_adjust:
+        night = self.awareness.night()
+        if self.now() >= self.next_adjust or night != self.last_night:
+            self.last_night = night
             self.next_adjust = self.now() + 300
             if self.occupied and not self.vacancy_cancel:
                 self.schedule("adjust")
@@ -371,39 +416,51 @@ class Room:
         self.pending = None
         if self.closed or not self.bulbs or self.held(LIGHTING):
             return
-        if self.signal("presence") is not (edge != "exit"):
+        if self.wake and self.wake.suppress_lighting():
+            self.report(LIGHTING, "idle", reason="wake_ramp")
             return
-        reason, plan = light_plan(self.hass, self.cfg, self.bulbs, edge, self.signal("sleep"), self.now())
+        if self.awareness.presence() is not (edge != "exit"):
+            return
+        reason, plan = light_plan(self.hass, self.cfg, self.bulbs, edge, self.awareness.sleeping(),
+                                  self.now(), night=self.awareness.night())
         if plan is None:
             self.report(LIGHTING, "idle", reason=reason)
             return
         self.submit(LIGHTING, plan, reason)
 
-    def submit(self, scope, plan, reason, dwell=0):
+    def submit(self, scope, plan, reason, dwell=0) -> bool:
         if self.closed or self.held(scope) or scope in self.jobs:
-            return
+            return False
+        if scope == CLIMATE and self.manager.claimed(self.cfg["thermostat"]):
+            return False
+        if scope == "wake" and (self.held(LIGHTING) or LIGHTING in self.jobs
+                                or safe_targets(self.hass, self.cfg, self.bulbs)):
+            return False
         detail = dict(reason=reason, service=plan.service, targets=list(plan.targets), parameters=plan.data)
         if not self.active.get(scope):
             self.report(scope, "would_" + plan.service.split(".")[1], **detail)
-            return
+            return False
         if not set(plan.targets).issubset(self.scopes[scope]) or any(
                 not valid(self.hass.states.get(eid)) for eid in plan.targets):
             self.report(scope, "blocked", reason="unavailable_or_unmapped")
-            return
+            return False
         now = self.now()
         if now - self.last.get(scope, 0) < dwell:
             self.report(scope, "waiting", **detail)
-            return
+            return False
         ctx = Context()
         if scope == CLIMATE:
             self.zone.own_context = ctx.id
         for eid in plan.targets:
             self.expected[eid] = (ctx.id, now + (90 if scope in ("blind", "vent") else 15), plan)
         self.last[scope] = now
+        if scope == LIGHTING:
+            self.corrections.automatic(plan, self.awareness.night())
         self.save()
         task = self.hass.async_create_task(self.send(scope, plan, ctx, detail), eager_start=True)
         if not task.done():
             self.jobs[scope] = task
+        return True
 
     async def send(self, scope, plan, ctx, detail):
         domain, service = plan.service.split(".")
