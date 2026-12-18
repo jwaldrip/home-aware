@@ -35,10 +35,13 @@
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html" aria-current="page"><span>Migration</span></a>
             <ol class="toc"><li><a href="#principle">One automatic writer per device</a></li><li><a href="#inventory">1. List what writes to the room</a></li><li><a href="#observe">2. Run Home Aware beside them</a></li><li><a href="#handover">3. Hand over one function at a time</a></li><li><a href="#thermostat">4. Thermostats last</a></li><li><a href="#rollback">Rolling back</a></li><li><a href="#record">Before the next room</a></li></ol></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -94,8 +97,9 @@
       <h2 id="thermostat">4. Thermostats last</h2>
       <ul class="notes">
         <li>Turn off schedules and automations that write the setpoint first, including other integrations' eco or away features that change it.</li>
-        <li>Set the thermostat to heat or cool with the setpoint you want as the baseline. Home Aware stays within 3&nbsp;°F of it.</li>
-        <li>Map the thermostat in every room it serves, then switch Climate control on in the rooms that should count.</li>
+        <li>Set the thermostat to a safe manual baseline. Gentle control stays within 3&nbsp;°F of it.</li>
+        <li>For a <a href="zones.html">named zone</a>, add the rooms, choose the thermostat and check its members. Inspect the HVAC zone decision before enabling control. Forced mode can switch heating, cooling and off. Keep independent safeguards.</li>
+        <li>For room-based control without a zone, map the thermostat in each room and enable Climate control in the rooms that should request changes.</li>
         <li>Use the Require this switch field for away or seasonal shutoffs instead of an automation that writes the setpoint.</li>
       </ul>
       <p class="redline"><strong>Any setpoint or mode change Home Aware did not make holds climate</strong> in every room on that thermostat. A schedule left running will keep it held.</p>
@@ -113,7 +117,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

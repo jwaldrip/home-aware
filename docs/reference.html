@@ -35,9 +35,12 @@
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html" aria-current="page"><span>Reference</span></a>
             <ol class="toc"><li><a href="#options">Room options</a></li><li><a href="#entities">Entities</a></li><li><a href="#timings">Timings</a></li><li><a href="#services">Service calls</a></li><li><a href="#storage">Stored state</a></li><li><a href="#errors">Room form errors</a></li></ol></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -56,7 +59,7 @@
   <main id="main">
     <header class="page-head">
       <h1>Reference</h1>
-      <p class="lede">Every option with its default and range, the entities a room creates, the timings Home Aware uses, the calls it can make and the errors the room form can show.</p>
+      <p class="lede">Room inputs, device controls, service calls, timing and configuration errors. See <a href="zones.html">HVAC zones</a> and <a href="nights.html">Nights and mornings</a> for worked examples.</p>
     </header>
 
     <section>
@@ -66,7 +69,7 @@
           <caption>Inputs, targets and lighting</caption>
           <thead><tr><th scope="col">Field</th><th scope="col">Accepts</th><th scope="col">Default</th><th scope="col">Range</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Motion and occupancy sensors (any on)</th><td>binary sensors, required</td><td></td><td></td></tr>
+            <tr><th scope="row">Motion and occupancy sensors (any on)</th><td>binary sensors, optional with a pulse</td><td>none</td><td></td></tr>
             <tr><th scope="row">Sleep signals (any on)</th><td>binary sensors, toggles, switches</td><td>none</td><td></td></tr>
             <tr><th scope="row">Dimmable lights or groups</th><td>lights</td><td>none</td><td></td></tr>
             <tr><th scope="row">Wall button events that pause adaptation</th><td>event entities</td><td>none</td><td></td></tr>
@@ -131,6 +134,15 @@
         </table>
       </div>
       <p>Each upper limit must sit above its lower limit. Thermostat, fan, blind and vent control need a temperature sensor; a vent needs its thermostat; a purifier needs PM2.5 sensors; humidity equipment needs humidity sensors.</p>
+      <h3>Activity, bedtime and wake</h3>
+      <ul class="notes">
+        <li>A pulse is a binary sensor opening or an event. A binary sensor, switch or toggle can extend occupancy for 1 to 240 minutes after activity (default 120).</li>
+        <li>Set Bedtime and End bedtime lighting together. Both start unset. The dim profile defaults to 10% (1 to 100) and 2200 K (1500 to 9000). Tonight's stay and the previous night's stay can each use a separate signal. The optional sleep sound player matches <code>current_favorite_name</code> against <code>Hush</code> by default.</li>
+        <li>A wake plan needs a name, at least one weekday and a calendar or explicit fallback. It starts with every weekday selected, a 04:00 to 11:00 window and no fallback. Optional filters include a title substring and a presence requirement. An all-day event needs a local event start to count as an appointment.</li>
+        <li>Preparation and travel each allow 0 to 240 whole minutes, default 0. A travel sensor in minutes replaces the fixed drive allowance. Wake lighting defaults to a 15-minute fade (0 to 60) and 50% brightness (1 to 100). Select an alarm script separately.</li>
+      </ul>
+      <h3>Named HVAC zones</h3>
+      <p>One thermostat, one or more rooms with temperature sensors and one priority room from that list. The default strategy is Gentle, the default window is All day. See the <a href="setup.html">zone form</a> for limits, forced targets and daily schedule defaults.</p>
     </section>
 
     <section>
@@ -145,10 +157,16 @@
             <tr><th scope="row">Lighting, Climate, Fan, Purifier, Humidifier, Blind, Vent decision</th><td>sensor</td><td>for each function you map</td><td>see <a href="decisions.html">Decisions</a></td></tr>
             <tr><th scope="row">Temperature, Humidity, Illuminance, PM2.5, Carbon dioxide, VOC</th><td>sensor</td><td>for each kind of reading you map</td><td>the combined reading</td></tr>
             <tr><th scope="row">Ventilation advisory</th><td>sensor</td><td>with carbon dioxide or VOC sensors</td><td>ventilate, within_limits, unknown</td></tr>
+            <tr><th scope="row">Next wake</th><td>timestamp sensor</td><td>with wake plans</td><td>next alarm, ramp start and schedule status</td></tr>
+            <tr><th scope="row">Wake control and decision</th><td>switch and sensor</td><td>plans and lights</td><td>off initially, light proposal</td></tr>
+            <tr><th scope="row">Alarm control and decision</th><td>switch and sensor</td><td>plans and a script</td><td>off initially, script proposal</td></tr>
+            <tr><th scope="row">Lighting suggestions</th><td>sensor</td><td>with lights</td><td>suggestion count and recommended values</td></tr>
+            <tr><th scope="row">Clear lighting suggestions</th><td>button</td><td>with lights</td><td>deletes lighting observations and advice</td></tr>
           </tbody>
         </table>
       </div>
       <p>All of them belong to one service device per room, named Home Aware and the area name. Home Assistant generates the entity IDs from the area and device names.</p>
+      <p>Each named zone has a separate device with <strong>HVAC zone control</strong> (off initially), <strong>HVAC zone decision</strong> and <strong>Resume automation</strong>. Room climate switches cannot take over a claimed thermostat.</p>
     </section>
 
     <section>
@@ -165,7 +183,10 @@
             <tr><th scope="row">Command timeout</th><td>30&nbsp;s, then a hold with <code>service_failed</code></td></tr>
             <tr><th scope="row">Oldest usable reading</th><td>1 hour, for sensors and the thermostat</td></tr>
             <tr><th scope="row">Wait between commands</th><td>fan 5 min, purifier 10 min, humidity equipment 15 min, blind 15 min, vent 15 min</td></tr>
-            <tr><th scope="row">Thermostat writes</th><td>at least 15 min apart, at most 24 in 24 hours, confirmed within 3 minutes</td></tr>
+            <tr><th scope="row">Gentle adjustments</th><td>15 min apart, at most 24 in 24 hours. A safety handoff does not wait.</td></tr>
+            <tr><th scope="row">Forced starts</th><td>3 min confirmed demand, 10 min rest after stopping, up to 24 starts in 24 hours. Maximum run: 2 hours.</td></tr>
+            <tr><th scope="row">Calendar reads</th><td>at startup, on changes, every 15 min and before a scheduled calendar action</td></tr>
+            <tr><th scope="row">Lighting advice</th><td>correction within 10 min of confirmed automatic lighting, stable for 2 min, consistent on at least 3 dates in 14 days</td></tr>
           </tbody>
         </table>
       </div>
@@ -173,24 +194,27 @@
 
     <section>
       <h2 id="services">Service calls</h2>
-      <p>These are the only calls Home Aware makes, and only to entities in the room's mapping:</p>
+      <p>Calls go to the selected room and zone entities. Calendar reads can run in observation mode. The actions inside your own alarm script are separate.</p>
       <div class="schedule-wrap">
         <table>
           <thead><tr><th scope="col">Function</th><th scope="col">Calls</th></tr></thead>
           <tbody>
             <tr><th scope="row">Lighting</th><td><code>light.turn_on</code> with <code>brightness_pct</code> and <code>color_temp_kelvin</code>; <code>light.turn_off</code></td></tr>
             <tr><th scope="row">Climate</th><td><code>climate.set_temperature</code> with <code>temperature</code></td></tr>
+            <tr><th scope="row">Forced zone only</th><td><code>climate.set_hvac_mode</code> for heat, cool or off</td></tr>
+            <tr><th scope="row">Wake plans</th><td><code>calendar.get_events</code> (read), <code>light.turn_on</code> and <code>script.turn_on</code> (separate permissions)</td></tr>
             <tr><th scope="row">Fan, Purifier</th><td><code>fan.turn_on</code>, <code>fan.set_percentage</code>, <code>fan.turn_off</code></td></tr>
             <tr><th scope="row">Humidifier</th><td><code>humidifier.set_humidity</code></td></tr>
             <tr><th scope="row">Blind, Vent</th><td><code>cover.set_cover_position</code></td></tr>
           </tbody>
         </table>
       </div>
-      <p>It never calls <code>climate.set_hvac_mode</code>, <code>climate.set_fan_mode</code>, <code>humidifier.turn_on</code>, <code>humidifier.turn_off</code>, <code>humidifier.set_mode</code>, a <code>switch</code> service, a scene or an automation.</p>
+      <p>Home Aware does not change thermostat fan modes, change humidity equipment power or mode, or call scenes or automations.</p>
     </section>
 
     <section>
       <h2 id="storage">Stored state</h2>
+      <p>Room state includes stay and confirmed sleep signals, recent lighting corrections and dates reserved for wake actions. Home Aware does not save calendar event text. A zone saves its last known thermostat state and pending operation for recovery.</p>
       <p>Each room keeps its mapping, control switches, holds and the time of each function's last command in Home Assistant's storage. Shared thermostats keep their baseline and recent writes in a separate store. Deleting a room removes its own store. Saving a changed mapping resets that room's controls and holds.</p>
     </section>
 
@@ -200,7 +224,9 @@
         <table>
           <thead><tr><th scope="col">Message</th><th scope="col">Fix</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Pick at least one motion or occupancy sensor.</th><td>Presence sensors are required.</td></tr>
+            <tr><th scope="row">Missing presence</th><td>Choose a motion or occupancy sensor, or add a pulse under Activity and presence.</td></tr>
+            <tr><th scope="row">Invalid bedtime or wake window</th><td>Pair different bedtime and end times. A wake window must start before it ends and include any fallback.</td></tr>
+            <tr><th scope="row">Room or thermostat already assigned</th><td>Edit the existing zone. Include every room that already uses the thermostat.</td></tr>
             <tr><th scope="row">A protected relay is in this light selection.</th><td>Remove the relay from the lights, or from another room's lights.</td></tr>
             <tr><th scope="row">A light or group member is unavailable. Check the selection.</th><td>Bring the light back or remove it, then save again.</td></tr>
             <tr><th scope="row">The group is empty, recursive or contains a non-light.</th><td>Fix the group in Home Assistant or select its bulbs directly.</td></tr>
@@ -221,7 +247,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

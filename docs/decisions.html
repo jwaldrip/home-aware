@@ -35,10 +35,13 @@
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html" aria-current="page"><span>Decisions</span></a>
             <ol class="toc"><li><a href="#reading">Reading a decision sensor</a></li><li><a href="#states">States</a></li><li><a href="#attributes">Attributes</a></li><li><a href="#lighting">Lighting reasons</a></li><li><a href="#climate">Thermostat reasons</a></li><li><a href="#fan">Fan and purifier reasons</a></li><li><a href="#humidity">Humidity reasons</a></li><li><a href="#covers">Blind and vent reasons</a></li><li><a href="#advisory">Ventilation advisory</a></li></ol></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -89,7 +92,7 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
       <h2 id="attributes">Attributes</h2>
       <dl class="states">
         <dt>control_enabled</dt><dd>Whether the function's control switch is on.</dd>
-        <dt>reason</dt><dd>Why the decision came out this way. The tables below list every reason.</dd>
+        <dt>reason</dt><dd>Why the decision came out this way. The tables below cover common reasons and safety stops.</dd>
         <dt>service</dt><dd>The service call, such as <code>light.turn_on</code>.</dd>
         <dt>targets</dt><dd>The entity IDs the call goes to.</dd>
         <dt>parameters</dt><dd>The call's data, such as <code>brightness_pct</code> or <code>temperature</code>.</dd>
@@ -130,6 +133,19 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
 
     <section>
       <h2 id="climate">Thermostat reasons</h2>
+      <h3>Named HVAC zones</h3>
+      <p>Check the zone's own sensor for its thermostat, rooms, priority, strategy and whether the local priority window is open. A forced proposal shows the ordered <code>calls</code>.</p>
+      <dl class="states">
+        <dt>would_heat, would_cool, would_off</dt><dd>Proposed forced changes. Check both the mode and target before enabling control.</dd>
+        <dt>zone_owned, owner_changed</dt><dd>The room yielded its thermostat. Enable the intended controller explicitly.</dd>
+        <dt>confirming, resting, coasting</dt><dd>Waiting for sustained demand, compressor rest or a larger change before reversing direction.</dd>
+        <dt>outside_window, in_band, running</dt><dd>Outside the scheduled interval, no new demand, or an active cycle.</dd>
+        <dt>floor, ceiling, safety_stop, conflicting_limits</dt><dd>One or more rooms have reached a safety limit. Check every member, including vacant rooms.</dd>
+        <dt>satisfied, reversal, max_run, start_cap</dt><dd>Demand ended, direction must change, or the run or daily start limit was reached.</dd>
+        <dt>blocked</dt><dd>Look for <code>active_preset</code>, <code>missing_room</code>, <code>member_removed</code>, <code>unknown_sleep</code>, <code>invalid_limits</code>, <code>invalid_force_targets</code>, <code>outside_zone_limits</code> or <code>thermostat_unavailable_or_unsupported</code>. Fix the input or mode first.</dd>
+        <dt>held, fault</dt><dd>A manual override pauses control. For <code>check_thermostat</code> or <code>safe_stop</code>, inspect the appliance and any Home Assistant repair before resuming.</dd>
+      </dl>
+      <h3>Rooms without a named zone</h3>
       <div class="schedule-wrap">
         <table>
           <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
@@ -221,6 +237,7 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
             <tr><th scope="row"><code>sleep_or_dark</code></th><td>Blind: someone is asleep, sleep is unknown, or the sun is below 5°.</td></tr>
             <tr><th scope="row"><code>open_for_demand</code></th><td>Vent: the thermostat is in heat mode and heating a cold room, or in cool mode and cooling a warm one. Open fully.</td></tr>
             <tr><th scope="row"><code>no_matching_demand</code></th><td>Vent: no matching demand. It stays where it is.</td></tr>
+            <tr><th scope="row"><code>no_zone_demand</code></th><td>The named zone is not currently serving this room.</td></tr>
             <tr><th scope="row"><code>unknown_sleep_or_stale_thermostat</code></th><td>Vent: the sleep state is unknown, or the thermostat has not reported for an hour.</td></tr>
             <tr><th scope="row"><code>steady</code></th><td>Blind: already in the right position.</td></tr>
             <tr><th scope="row"><code>missing_input_or_unsupported</code></th><td>No valid temperature, limits, sun, thermostat or position, or the cover cannot be positioned.</td></tr>
@@ -231,13 +248,18 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
     </section>
 
     <section>
+      <h2 id="wake">Wake and alarm decisions</h2>
+      <p><code>wake_ramp</code> marks the lighting fade and <code>wake_time</code> the alarm script. A hold, <code>lighting_busy</code>, <code>already_on</code> or <code>light_off</code> can stop a ramp. A failed reservation (<code>wake_storage</code>) blocks dispatch to avoid a duplicate. Check <a href="nights.html">Next wake</a> for the room's selected time and calendar availability.</p>
+    </section>
+
+    <section>
       <h2 id="advisory">Ventilation advisory</h2>
       <p>Rooms with carbon dioxide or VOC sensors get a Ventilation advisory sensor. It reads <code>ventilate</code> when carbon dioxide reaches its limit, 1000&nbsp;ppm by default, or VOC reaches its limit, 250&nbsp;ppb by default. Below both limits it reads <code>within_limits</code>, or unknown while a mapped reading is missing. Its attributes give the <code>reasons</code> (<code>co2_high</code>, <code>voc_high</code>) and the readings in ppm and ppb. The advisory never controls equipment.</p>
     </section>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

@@ -23,13 +23,13 @@ Home Aware is a custom integration with one entry per Home Assistant area. Each 
 <p align="center"><img src="docs/assets/diagrams/room-plan.svg" alt="Plan of a study with eleven numbered items: motion sensor, door, wall button, ceiling lights, reading lamp, smart plug, illuminance sensor, thermostat, ceiling fan, blind and supply vent." width="800"></p>
 
 1. Motion sensor: any presence sensor on means occupied. Vacancy waits 300 seconds after the last one turns off.
-2. Door: lights turn on only when the room goes from vacant to occupied. A restart never counts as an entry.
+2. Door: a contact opening can start occupancy. A running appliance can extend recent activity without switching on an empty room.
 3. Wall button: stays bound to its lights in their own system. Its event pauses automatic lighting, and Home Aware never forwards the press.
 4. Ceiling lights: lights and light groups resolve to individual dimmable bulbs, which get one combined command.
 5. Reading lamp: another dimmable target in the same room.
 6. Smart plug: a protected relay. Home Aware never switches it and sends no lighting command while it is off.
 7. Illuminance sensor: daylight at or above 50 lx, the default, stops the entry turn-on. Without one, every entry counts as dark.
-8. Thermostat: one heat or cool setpoint, shared with other rooms, kept within 3 °F of your own setting.
+8. Thermostat: choose gentle adjustments or give a named zone permission to run heat and cool cycles.
 9. Ceiling fan: starts at the upper comfort limit, steps up with heat, runs slowest during sleep and turns off when the room empties.
 10. Blind: in daytime, shades a hot room and opens for a cold one. It never moves while anyone sleeps.
 11. Supply vent: a damper that opens for matching heating or cooling demand and never closes on its own.
@@ -56,13 +56,15 @@ Turn the control on and the same decision becomes that one call. Change the room
 
 ## Light that follows the sun
 
-On entry, brightness and color temperature come from the sun's elevation: 25% at 2200 K with the sun 6° or more below the horizon, 100% at 4500 K from 15° up, and a straight line in between. All four values are settings. While the room stays occupied, Home Aware nudges lights that are on every 5 minutes. Entry is the only time it turns a light on.
+On entry, brightness and color temperature follow the sun's elevation: 25% at 2200 K with the sun 6° or more below the horizon, 100% at 4500 K from 15° up, and a straight line in between. You can change all four values. Every 5 minutes, the room checks only lights already on. Scheduled wake lighting has its own switch.
 
 <p align="center"><img src="docs/assets/diagrams/curve.svg" alt="Chart of brightness and color temperature against sun elevation with the default settings." width="860"></p>
 
 ## Manual control wins
 
-A wall button event, a scene, a light changed by anything else, or a light call from an automation, script or dashboard holds lighting for that room. Scenes stored on a lighting bridge can be listed under Scenes that pause lighting. The hold lasts until the room is confirmed empty or the hold timer runs out, 60 minutes by default. A light you turned off stays off while you are in the room, with or without a hold, because only an entry turns lights on. The Resume automation button clears every hold in the room without turning anything on.
+A wall button, scene, manual change or outside light command pauses automatic lighting until vacancy or the end of a configurable hold (60 minutes by default). List bridge scenes under **Scenes that pause lighting**. Press **Resume automation** to clear the room's holds. Periodic adjustments never turn an off bulb back on.
+
+If you consistently correct the brightness or color temperature on at least three separate days in two weeks, **Lighting suggestions** can show a better target. You decide whether to change it.
 
 <p align="center"><img src="docs/assets/diagrams/hold.svg" alt="State chart showing what starts a manual hold and what ends it." width="860"></p>
 
@@ -70,7 +72,8 @@ A wall button event, a scene, a light changed by anything else, or a light call 
 
 | Equipment | Home Aware may | Never |
 | --- | --- | --- |
-| Thermostat | Set one heat or cool setpoint within 3 °F (1.67 °C) of your own setting | Change the HVAC or fan mode, write two setpoints, or write more than once in 15 minutes or 24 times a day |
+| Gentle thermostat | Adjust one setpoint within 3 °F (1.67 °C) of your setting | Switch HVAC mode, fan mode or presets |
+| Forced zone | Select heat, cool or off and set one target after confirming the mode | Set a dual range, change fan mode or select a preset |
 | Circulation fan | Run from the upper comfort limit at three speeds, slowest during sleep, off when the room empties | Use a special preset or start in an empty room |
 | Purifier | Run at the PM2.5 target, faster at 1.5 and 2 times the target, stop at 80% of it | Respond to carbon dioxide or VOC readings |
 | Humidity equipment | Move the target of a running humidifier or dehumidifier into your range | Switch it on or off or change its mode |
@@ -80,13 +83,23 @@ A wall button event, a scene, a light changed by anything else, or a light call 
 
 <p align="center"><img src="docs/assets/diagrams/zone.svg" alt="Worked example: three rooms share one thermostat while heating and Home Aware proposes 69 °F." width="860"></p>
 
+## Nights and mornings
+
+Give each room its own bedtime. Use bed sensors or a sound machine's current favorite to suppress brightening. A stay signal lets a guest bedroom follow the ordinary daytime curve when it doubles as an office.
+
+For each plan, subtract preparation and travel from the event start. The earliest eligible wake wins. Set a fallback only if you want one. **Wake control** fades the lights up. **Alarm control** calls a Home Assistant script you select. Both start off. Configure a stay or presence requirement to skip an absent sleeper. [Try the wake calculator](https://jwaldrip.github.io/home-aware/nights.html).
+
+## HVAC zones
+
+Choose **Add an HVAC zone**, name it, select a thermostat and check the rooms it serves. Give one room priority all day or during a daily window. Every member's temperature constrains the decision, even when the room is empty. [Try the zone simulator](https://jwaldrip.github.io/home-aware/zones.html) before enabling control.
+
 ## Install
 
-Home Aware 0.1.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
+Home Aware 0.2.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
 
 1. Under **Settings > Marketplace**, install `https://github.com/jwaldrip/home-aware` as an integration, or use the [Add to Home Assistant link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&repository=home-aware&category=integration). Restart Home Assistant when prompted.
 2. Under **Settings > Devices & services**, add the [Home Aware integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=home_aware) and pick the room's area.
-3. Choose the room's motion or occupancy sensors, then only the lights and equipment you want managed.
+3. Choose motion, occupancy or activity pulses. Select only the lights and equipment you want managed.
 4. Leave every control off and read the decision sensors until the proposals look right.
 5. Take those lights out of other automatic controllers, then switch **Lighting control** on.
 
@@ -108,7 +121,7 @@ OK
 
 - Tested in Home Assistant Core with synthetic entities. Nothing has been measured on physical devices, so check switch latency and appliance response on your own hardware.
 - Home Aware writes only to entities you map. It never edits, disables or detects your automations.
-- Thermostats: one setpoint in heat or cool mode, at most 3 °F from your setting, at most once every 15 minutes and 24 times a day.
+- Forced control requires heat, cool and off, a supported setpoint step and a remote room temperature. Keep independent equipment safeguards. An outage can prevent a stop.
 - Humidity equipment is adjusted only while it is running. Carbon dioxide and VOC readings produce advisories, never commands.
 - Vents open and never close automatically. Blinds never move while anyone sleeps.
 - There is no custom panel. A room is a standard config entry with standard entities, edited with Configure.
@@ -119,7 +132,10 @@ The [questions and limits](https://jwaldrip.github.io/home-aware/faq.html) page 
 
 - [How it works](https://jwaldrip.github.io/home-aware/how-it-works.html): occupancy, entry, the sun curve, holds, vacancy, sleep and edge cases
 - [Decisions](https://jwaldrip.github.io/home-aware/decisions.html): every state, attribute and reason
+- [Nights and mornings](https://jwaldrip.github.io/home-aware/nights.html): bedtime, sleep, wake plans, the light fade-in and the alarm script
 - [Comfort](https://jwaldrip.github.io/home-aware/comfort.html): thermostats, fans, purifiers, humidity, blinds and vents
+- [HVAC zones](https://jwaldrip.github.io/home-aware/zones.html): one thermostat, its rooms, the priority window, gentle and forced control
+- [Upgrade and rollback](https://jwaldrip.github.io/home-aware/upgrade.html): moving to 0.2.0 and back
 - [Recipes](https://jwaldrip.github.io/home-aware/recipes.html): wall buttons, sleep switches, daylight, seasonal limits, alerts and cards
 - [Reference](https://jwaldrip.github.io/home-aware/reference.html): every option, entity, timing and service call
 

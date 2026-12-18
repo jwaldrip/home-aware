@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrade and rollback · Home Aware</title>
+<meta name="description" content="Upgrading to 0.2.0 keeps every room's settings and adds new controls that start off. Rolling back means switching those controls off, deleting HVAC zones and checking the thermostat.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Upgrade and rollback · Home Aware">
+<meta property="og:description" content="Upgrading to 0.2.0 keeps every room's settings and adds new controls that start off. Rolling back means switching those controls off, deleting HVAC zones and checking the thermostat.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html" aria-current="page"><span>Upgrade and rollback</span></a>
+            <ol class="toc"><li><a href="#upgrade">Upgrade</a></li><li><a href="#after">After the upgrade</a></li><li><a href="#rollback">Roll back</a></li></ol></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Upgrade and rollback</h1>
+      <p class="lede">Version 0.2.0 keeps every room you already have exactly as you set it. Everything new, from wake plans to HVAC zones, starts off or empty until you choose it.</p>
+    </header>
+
+    <section>
+      <h2 id="upgrade">Upgrade</h2>
+      <ol class="steps">
+        <li><span>Make a full backup under Settings › System › Backups.</span></li>
+        <li><span>Install 0.2.0 the way you installed Home Aware, then restart Home Assistant.</span></li>
+        <li><span>Open each room's decision sensors and check they read as they did before the upgrade.</span></li>
+      </ol>
+      <p>A plain upgrade keeps every room's settings and stored state. Nothing has to be added again.</p>
+    </section>
+
+    <section>
+      <h2 id="after">After the upgrade</h2>
+      <ul class="notes">
+        <li>Rooms gain optional sections: Activity and presence, Bedtime and sleep, and Wake plans and alarm. Until you fill them in, a room behaves as it did. <a href="nights.html">Nights and mornings</a></li>
+        <li>A room with wake plans gains Wake control when it has lights and Alarm control when it has an alarm script, both off. A room with lights gains Lighting suggestions, which only advise. Nothing is changed for you.</li>
+        <li>HVAC zones are new entries of their own, and none exists until you add one. A zone starts with HVAC zone control off. <a href="zones.html">HVAC zones</a></li>
+        <li>Changing a room's devices or signals later clears what that room remembers about past nights and its lighting suggestions. Wakes it has already run stay recorded, so none repeats.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="rollback">Roll back</h2>
+      <p>To return to the behavior of 0.1.0, undo the new parts in this order:</p>
+      <ol class="steps">
+        <li><span>Switch HVAC zone control, Alarm control and Wake control off.</span></li>
+        <li><span>Delete every HVAC zone under Settings › Devices &amp; services › Home Aware. Each one hands its thermostat back as it goes.</span></li>
+        <li><span>Remove the activity, bedtime, sleep and wake inputs from each room's form.</span></li>
+        <li><span>If a room still behaves differently, restore the backup you made before the upgrade.</span></li>
+        <li><span>Check each thermostat's mode and setpoint by hand, and set them to what you want.</span></li>
+      </ol>
+      <p class="redline"><strong>Check the thermostat yourself after deleting a zone.</strong> A forced zone that cannot hand back safely leaves the thermostat off and raises <em>Check the thermostat</em> under Settings › System › Repairs.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.2.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

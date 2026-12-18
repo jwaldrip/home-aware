@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nights and mornings · Home Aware</title>
+<meta name="description" content="Bedtime lighting, sleep from bed sensors and a sleep sound player, and a morning wake worked out from your calendars: a slow light ramp and an alarm script of your own, each with its own control.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Nights and mornings · Home Aware">
+<meta property="og:description" content="Bedtime lighting, sleep from bed sensors and a sleep sound player, and a morning wake worked out from your calendars: a slow light ramp and an alarm script of your own, each with its own control.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html" aria-current="page"><span>Nights and mornings</span></a>
+            <ol class="toc"><li><a href="#night">A night in one room</a></li><li><a href="#bedtime">Bedtime</a></li><li><a href="#tonight">Who sleeps here tonight</a></li><li><a href="#asleep">Asleep</a></li><li><a href="#plans">Wake plans</a></li><li><a href="#preview">Work out a wake time</a></li><li><a href="#ramp">The ramp and the alarm</a></li><li><a href="#next-wake">The Next wake sensor</a></li><li><a href="#edge-cases">Edge cases</a></li></ol></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Nights and mornings</h1>
+      <p class="lede">A room can dim itself for bedtime, tell when someone is actually asleep, and start the morning from your calendars with a slow light ramp and an alarm script of your own. Every part is optional, and the ramp and the alarm each have a control of their own that starts off.</p>
+    </header>
+
+    <section>
+      <h2 id="night">A night in one room</h2>
+      <figure class="wide">
+        <img src="assets/diagrams/night.svg" width="960" height="470" alt="Timeline of one night in a bedroom. Described in the text below it.">
+        <figcaption>A bedroom with a bedtime of 20:30, a bed sensor, and a wake plan that reads a school calendar. Not to scale.</figcaption>
+      </figure>
+      <ol class="notes">
+        <li>Someone walks in after bedtime. The lamp comes on at the bedtime levels, 10% at 2200&nbsp;K by default, instead of the sun curve. They turn it off, and it stays off.</li>
+        <li>From the moment the bed sensor or the sleep sound says asleep, there is no entry turn-on and no adjustment.</li>
+        <li>The next day has an all-day School day event. The plan gives it an all-day start of 08:05, takes off 30 minutes to get ready and 20 to drive, and wakes the room at 07:15. With Wake control on, the ramp starts 15 minutes earlier at 1%. That first step also ends the bedtime profile, ahead of the 07:30 night end.</li>
+        <li>At 07:15 the lamp reaches 50%. With Alarm control on, Home Aware runs your alarm script.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2 id="bedtime">Bedtime</h2>
+      <p>Set <strong>Bedtime</strong> and <strong>End bedtime lighting</strong> in the room's Bedtime and sleep section, both or neither, and not the same time. A bedtime later than its end runs past midnight, which is the usual case.</p>
+      <ul class="notes">
+        <li>From bedtime, an entry turns the lights on at the Bedtime brightness and Bedtime color temperature, 10% and 2200&nbsp;K by default, instead of the sun curve.</li>
+        <li>Adjustment at bedtime only ever brings lights down to the bedtime levels. It never brightens a light, and it leaves alone a light you set dimmer.</li>
+        <li>Someone actually asleep still stops the entry turn-on. The bedtime levels are for being up late, not for waking a sleeper.</li>
+        <li>The profile ends at End bedtime lighting, or earlier when that night's wake actually starts: the first ramp step Home Aware sends, or the alarm.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="tonight">Who sleeps here tonight</h2>
+      <p>A guest room that is an office by day should behave like an office when nobody stays the night. Two optional signals decide that, each a binary sensor, toggle or switch:</p>
+      <dl class="states">
+        <dt>Require this signal for tonight's stay</dt><dd>On: someone sleeps in this room tonight. Off: nobody does, so the room keeps the normal sun curve, is never treated as asleep whatever its sleep signals say, gets no bedtime profile and wakes nobody in the morning. Unknown counts as unknown, which keeps lighting from turning on, as an unknown sleep signal does. From bedtime on, the room remembers tonight's answer for the next morning.</dd>
+        <dt>Require this signal in the morning for last night's stay</dt><dd>Optional. When it is set, the morning's wake asks this signal at wake time instead of using what the room remembered at bedtime.</dd>
+      </dl>
+      <p>With neither set, every night counts as a night someone sleeps there.</p>
+    </section>
+
+    <section>
+      <h2 id="asleep">Asleep</h2>
+      <ul class="notes">
+        <li><strong>Bed and sleep signals</strong>, any one on means asleep: bed occupancy sensors, toggles and switches.</li>
+        <li><strong>Sleep sound player</strong>, optional: a media player, the <strong>Player attribute</strong> that names what it plays, <code>current_favorite_name</code> by default, and the <strong>Value that signals sleep</strong>, <code>Hush</code> by default, matched without regard to case. While the player is playing that value, the room is asleep.</li>
+        <li>While the player is off, idle, paused or in standby, or playing anything else, only the sleep signals count. A player that is unavailable, or playing with no readable value, counts as unknown.</li>
+      </ul>
+      <p>Asleep stops the entry turn-on and adjustment, keeps fans and purifiers at their lowest speed, keeps the blind still and uses the room's sleep comfort limits. <a href="how-it-works.html#sleep">Sleep in detail</a></p>
+    </section>
+
+    <section>
+      <h2 id="plans">Wake plans</h2>
+      <p>A room can have several wake plans, one per row under Wake plans: one per person, or one per calendar. For each local date the room wakes at the earliest time any of its plans gives.</p>
+      <div class="schedule-wrap">
+        <table>
+          <caption>One plan</caption>
+          <thead><tr><th scope="col">Field</th><th scope="col">What it does</th><th scope="col">Default</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Plan name</th><td>Names the row in the room's form. Required. It never appears in a sensor.</td><td></td></tr>
+            <tr><th scope="row">Calendar</th><td>One calendar to read. A plan without a calendar wakes at its fallback wake time every day it applies.</td><td>none</td></tr>
+            <tr><th scope="row">Event title contains</th><td>Only events whose title contains this text count, ignoring case. Empty counts every event.</td><td>empty</td></tr>
+            <tr><th scope="row">Start time for matching all-day events</th><td>The start time to use for a matching all-day event, such as the start of a school day. Without it, an all-day event gives no time.</td><td>none</td></tr>
+            <tr><th scope="row">Time to get ready</th><td>Minutes taken off the start.</td><td>0</td></tr>
+            <tr><th scope="row">Travel time</th><td>Minutes to get there, also taken off the start.</td><td>0</td></tr>
+            <tr><th scope="row">Travel time sensor</th><td>A sensor in minutes to use instead of the fixed travel time.</td><td>none</td></tr>
+            <tr><th scope="row">Earliest wake time, Latest wake time</th><td>The wake stays between these times.</td><td>04:00, 11:00</td></tr>
+            <tr><th scope="row">Fallback wake time</th><td>A wake time to use when the calendar is unavailable or has no usable event that day. Never used unless you set it.</td><td>none</td></tr>
+            <tr><th scope="row">Wake on these days</th><td>The days of the week this plan applies.</td><td>every day</td></tr>
+            <tr><th scope="row">Require this person at home or this signal on</th><td>A person, binary sensor, toggle or switch. Unless the person is home or the signal is on, this plan wakes nobody.</td><td>none</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="notes">
+        <li><strong>A timed event:</strong> the wake is its start minus the time to get ready and the travel time, kept between the earliest and latest wake times. An event that starts before the earliest wake time gives no wake at all, because waking then would already be too late.</li>
+        <li><strong>An all-day event:</strong> with a start time for matching all-day events, it counts as an event starting at that time. Without one, it gives no time.</li>
+        <li><strong>The fallback wake time</strong> is used as it is, never reduced by the time to get ready or the travel time. It applies when the calendar is unavailable or unreadable, or has no event that gives a time that day, and only if you set it. It has to sit between the earliest and latest wake times.</li>
+        <li><strong>A travel time sensor</strong> that is unavailable, negative or not in minutes means that plan wakes nobody that day.</li>
+        <li><strong>Absent means no wake.</strong> A plan wakes nobody while its required person is away or its signal is off or unknown, or while the room's own stay signals say nobody stayed. Home Aware never wakes an empty guest room.</li>
+      </ul>
+      <p>Home Aware asks each calendar for today and tomorrow with <code>calendar.get_events</code> when the room starts, every 15 minutes, when the date changes and whenever the calendar's own state changes. A calendar that is missing or unavailable, raises an error or takes longer than 10 seconds counts as unavailable. Of each event it uses the title, the start and the end. The title is only matched against the plan and then dropped: nothing about an event appears in a sensor, an attribute or the log.</p>
+    </section>
+
+    <section>
+      <h2 id="preview">Work out a wake time</h2>
+      <p>The arithmetic of one plan on one date, using the same rules as the integration. Illustrative only: it reads no calendar and assumes no daylight saving change that day.</p>
+      <div class="bench wake-bench" data-wake-bench>
+        <div class="bench-head"><b>Wake time preview</b><span>One plan, one date.</span></div>
+        <div class="wake-grid">
+          <fieldset>
+            <legend>The calendar has</legend>
+            <div class="choices">
+              <p><label><input type="radio" name="wp-kind" value="event" checked> A timed event at</label> <input type="time" id="wp-start" value="08:30" aria-label="Event starts"></p>
+              <p><label><input type="radio" name="wp-kind" value="all_day"> An all-day event</label></p>
+              <p><label><input type="radio" name="wp-kind" value="none"> No matching event</label></p>
+              <p><label><input type="radio" name="wp-kind" value="unavailable"> An unavailable calendar</label></p>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>The plan</legend>
+            <div class="rows">
+              <label class="name"><input type="checkbox" id="wp-allday-on" checked> All-day start time</label>
+              <span class="pick"><input type="time" id="wp-allday" value="08:05" aria-label="Start time for matching all-day events"></span>
+              <label class="name" for="wp-ready">Time to get ready</label>
+              <span class="pick"><input type="number" id="wp-ready" value="30" min="0" max="240" step="1"> min</span>
+              <label class="name" for="wp-drive">Travel time</label>
+              <span class="pick"><input type="number" id="wp-drive" value="20" min="0" max="240" step="1"> min</span>
+              <label class="name" for="wp-earliest">Earliest wake time</label>
+              <span class="pick"><input type="time" id="wp-earliest" value="04:00"></span>
+              <label class="name" for="wp-latest">Latest wake time</label>
+              <span class="pick"><input type="time" id="wp-latest" value="11:00"></span>
+              <label class="name"><input type="checkbox" id="wp-fallback-on"> Fallback wake time</label>
+              <span class="pick"><input type="time" id="wp-fallback" value="07:30" aria-label="Fallback wake time"></span>
+              <label class="name" for="wp-ramp">Light fade-in</label>
+              <span class="pick"><input type="number" id="wp-ramp" value="15" min="0" max="60" step="1"> min</span>
+            </div>
+          </fieldset>
+          <div class="wake-out" aria-live="polite">
+            <p class="wake-time" data-wake-time>07:15</p>
+            <p class="small" data-wake-ramp>ramp from 07:00</p>
+            <pre data-wake-status></pre>
+            <p data-wake-why></p>
+          </div>
+        </div>
+      </div>
+      <noscript><p class="redline"><strong>The preview needs JavaScript.</strong> The rules above describe the same arithmetic.</p></noscript>
+    </section>
+
+    <section>
+      <h2 id="ramp">The ramp and the alarm</h2>
+      <p>The Wake plans and alarm section also holds <strong>Light fade-in</strong>, 15 minutes by default and 0 for instant, <strong>Wake brightness</strong>, 50% by default, and an optional <strong>Alarm script</strong>. Two controls act on the wake time, each off to start and separate from Lighting control:</p>
+      <dl class="states">
+        <dt>Wake control</dt><dd>For a room with lights and at least one plan. The ramp starts the light fade-in before the wake time and raises the room's lights from 1% to the wake brightness at the night color temperature, a little at a time, reaching it at the wake time. A fade-in of 0 sets the wake brightness at the wake time in one step. It starts only if every light is off, no protected relay is off, and lighting is neither held nor busy. While it runs, ordinary lighting stands aside with the reason <code>wake_ramp</code>.</dd>
+        <dt>Alarm control</dt><dd>For a room with an alarm script and at least one plan. At the wake time Home Aware calls <code>script.turn_on</code> on your script with two variables: <code>area_id</code>, the room's area, and <code>wake_at</code>, the wake time with its time zone. What the script does is yours: a speaker, a notification, the blinds.</dd>
+      </dl>
+      <ul class="notes">
+        <li>A light changed by hand, a wall button, a scene, or Wake or Lighting control switched off during the ramp stops that morning's ramp. The alarm still runs.</li>
+        <li>Each room runs at most one ramp and one alarm per local date. Home Aware records each one before it sends it, so a restart cannot repeat it.</li>
+        <li>Nothing is sent late. A step that was due while Home Assistant was stopped is skipped: it only runs within a minute of its time.</li>
+        <li>With a control off, its decision shows what it would have sent and nothing happens.</li>
+        <li>Just before it runs the alarm script, Home Aware checks the plan again, including its required person or signal and the room's stay signals. It cannot check again after your script starts: a script that waits before it makes a sound has to check presence itself at that point. Use a script that acts at once.</li>
+      </ul>
+      <p>A fictional example of an alarm script that reads both variables:</p>
+      <pre><code>alias: Bedroom alarm
+fields:
+  area_id:
+    description: The room's area
+  wake_at:
+    description: The wake time
+sequence:
+  - action: persistent_notification.create
+    data:
+      title: Good morning
+      message: "Wake time {{ as_timestamp(wake_at) | timestamp_custom('%H:%M') }} in {{ area_name(area_id) }}."</code></pre>
+    </section>
+
+    <section>
+      <h2 id="next-wake">The Next wake sensor</h2>
+      <p>A room with plans gets a Next wake sensor. Its state is the room's next wake, the earliest any plan gives for today or tomorrow, or unknown when none does. It has two attributes: <code>ramp_start</code>, when the ramp would begin in a room with lights, and <code>schedule_status</code>, one word for the room as a whole. It never names a plan or shows a plan's own time, because someone who can read the sensor may not be allowed to read every calendar behind it. A fictional example:</p>
+      <pre><code>sensor.loft_home_aware_loft_next_wake: 2027-01-14T12:15:00+00:00
+  schedule_status: scheduled
+  ramp_start: 2027-01-14T07:00:00-05:00</code></pre>
+      <div class="schedule-wrap">
+        <table>
+          <caption>Schedule status, the first that applies</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>calendar_unavailable</code></th><td>A plan's calendar could not be read for today or tomorrow, or its answer could not be understood. A plan with a fallback wake time still wakes at it.</td></tr>
+            <tr><th scope="row"><code>travel_unavailable</code></th><td>A plan's travel time sensor has no usable value in minutes, so that plan wakes nobody.</td></tr>
+            <tr><th scope="row"><code>no_events</code></th><td>A calendar answered with no matching event and no other plan found one. The state can still show a fallback wake time or a plan without a calendar.</td></tr>
+            <tr><th scope="row"><code>scheduled</code></th><td>The state holds the next wake.</td></tr>
+            <tr><th scope="row"><code>no_alarm</code></th><td>No plan gives a wake today or tomorrow: nobody is due to be home, no plan applies on those days, or an event starts before the earliest wake time.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="edge-cases">Edge cases</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Situation</th><th scope="col">What Home Aware does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Two plans on one morning</th><td>The earlier wake wins for the whole room.</td></tr>
+            <tr><th scope="row">A meeting moved earlier overnight</th><td>The calendar's change is read at once, or within 15 minutes, and the next wake moves with it.</td></tr>
+            <tr><th scope="row">A restart around a 07:00 ramp</th><td>The ramp starts if the room was running before 07:00 and checks within a minute of it. A room that starts later skips that ramp, though the alarm still runs if the room is back before the wake time. Nothing is caught up.</td></tr>
+            <tr><th scope="row">A light already on at ramp time</th><td>No ramp that morning. The Wake decision reads <code>blocked</code> with <code>already_on</code>.</td></tr>
+            <tr><th scope="row">Lighting held at ramp time</th><td>No ramp that morning, reason <code>lighting_busy</code>. The alarm still runs if its control is on.</td></tr>
+            <tr><th scope="row">The guest left yesterday</th><td>With the sleeps-here signal off at bedtime, no wake the next morning.</td></tr>
+            <tr><th scope="row">A daylight saving change</th><td>The time to get ready and the travel time are measured on the clock as it really runs that night. A wall time repeated by the change uses its first occurrence; one that does not exist gives no wake from that plan.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.2.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+<script>
+// Wake time preview: the arithmetic of wake_policy.py for one plan and one date.
+(() => {
+  "use strict";
+  const minutes = (text) => {
+    const [h, m] = String(text).split(":").map(Number);
+    return h * 60 + m;
+  };
+  const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+  // kind: event, all_day, none or unavailable. Times are minutes after local midnight.
+  function plan({ kind, start, allDayStart = null, ready = 0, drive = 0, earliest = 240, latest = 660, fallback = null }) {
+    let status, at = null;
+    if (kind === "event") { status = "event"; at = start; }
+    else if (kind === "all_day") {
+      if (allDayStart === null) status = "untimed";
+      else { status = "all_day"; at = allDayStart; }
+    } else if (kind === "none") status = "no_events";
+    else status = "unavailable";
+    if (at !== null && at < earliest) { status = "too_early"; at = null; }
+    if (at === null) {
+      if (status === "too_early" || fallback === null) return { status, wake: null, fallback: false };
+      return { status, wake: fallback, fallback: true };
+    }
+    return { status, wake: Math.min(latest, Math.max(earliest, at - (ready + drive))), fallback: false };
+  }
+  window.WakePreview = { plan };
+
+  const bench = document.querySelector("[data-wake-bench]");
+  if (!bench) return;
+  const get = (id) => document.getElementById(id);
+  const whole = (id, low, high) => {
+    const n = Number(get(id).value);
+    return Number.isInteger(n) && n >= low && n <= high ? n : null;
+  };
+
+  const render = () => {
+    const kind = bench.querySelector("input[name=wp-kind]:checked").value;
+    const input = {
+      kind, start: minutes(get("wp-start").value || "08:30"),
+      allDayStart: get("wp-allday-on").checked ? minutes(get("wp-allday").value || "08:05") : null,
+      ready: whole("wp-ready", 0, 240), drive: whole("wp-drive", 0, 240),
+      earliest: minutes(get("wp-earliest").value || "04:00"), latest: minutes(get("wp-latest").value || "11:00"),
+      fallback: get("wp-fallback-on").checked ? minutes(get("wp-fallback").value || "07:30") : null,
+    };
+    const ramp = whole("wp-ramp", 0, 60);
+    const time = bench.querySelector("[data-wake-time]");
+    const rampLine = bench.querySelector("[data-wake-ramp]");
+    const status = bench.querySelector("[data-wake-status]");
+    const why = bench.querySelector("[data-wake-why]");
+    let refusal = null;
+    if (input.ready === null || input.drive === null) refusal = "the time to get ready and the travel time are whole minutes from 0 to 240.";
+    else if (ramp === null) refusal = "the light fade-in is a whole number of minutes from 0 to 60.";
+    else if (input.earliest >= input.latest) refusal = "the earliest wake time has to be before the latest.";
+    else if (input.fallback !== null && !(input.earliest <= input.fallback && input.fallback <= input.latest)) refusal = "the fallback wake time has to sit between the earliest and latest wake times.";
+    if (refusal) {
+      time.textContent = "refused";
+      rampLine.textContent = "";
+      status.textContent = "";
+      why.textContent = `The room form would refuse this: ${refusal}`;
+      return;
+    }
+    const result = plan(input);
+    time.textContent = result.wake === null ? "no wake" : clock(result.wake);
+    rampLine.textContent = result.wake === null ? "no ramp, no alarm"
+      : ramp === 0 ? "lights straight to the wake brightness" : `ramp from ${clock(result.wake - ramp)}`;
+    // What a room with only this plan would show on its Next wake sensor.
+    const scheduleStatus = ["unavailable", "malformed"].includes(result.status) ? "calendar_unavailable"
+      : result.status === "travel_unavailable" ? "travel_unavailable"
+      : result.status === "no_events" ? "no_events"
+      : result.wake === null ? "no_alarm" : "scheduled";
+    status.textContent = `Next wake: ${result.wake === null ? "unknown" : clock(result.wake)}\nschedule_status: ${scheduleStatus}\nramp_start: ${result.wake === null ? "null" : clock(result.wake - ramp)}`;
+    const prep = input.ready + input.drive;
+    const source = kind === "event" ? input.start : input.allDayStart;
+    if (result.status === "event" || result.status === "all_day") {
+      const raw = source - prep;
+      const note = raw < input.earliest ? `, held up to the earliest wake time, ${clock(input.earliest)}` : raw > input.latest ? `, held down to the latest wake time, ${clock(input.latest)}` : "";
+      why.textContent = `${clock(source)} ${result.status === "all_day" ? "all-day start" : "start"} minus ${input.ready} minutes to get ready and ${input.drive} of travel is ${clock(Math.max(0, raw))}${note}.`;
+    } else if (result.status === "too_early") {
+      why.textContent = `The event starts before the earliest wake time, ${clock(input.earliest)}, so this plan gives no wake. The fallback wake time does not apply.`;
+    } else {
+      const reason = { untimed: "An all-day event with no all-day start time gives no time.",
+                       no_events: "No matching event that day.", unavailable: "The calendar could not be read." }[result.status];
+      why.textContent = result.fallback ? `${reason} The fallback wake time, ${clock(input.fallback)}, is used as it is.` : `${reason} With no fallback wake time set, nobody is woken.`;
+    }
+  };
+  bench.querySelectorAll("input").forEach((node) => node.addEventListener("input", render));
+  bench.querySelectorAll("input").forEach((node) => node.addEventListener("change", render));
+  render();
+})();
+</script>
+</body>
+</html>

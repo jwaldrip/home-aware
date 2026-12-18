@@ -36,9 +36,12 @@
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html" aria-current="page"><span>How it works</span></a>
             <ol class="toc"><li><a href="#controller">One controller per room</a></li><li><a href="#occupancy">Occupancy</a></li><li><a href="#entry">Entry</a></li><li><a href="#sun-curve">The sun curve</a></li><li><a href="#adjustment">Adjustment</a></li><li><a href="#holds">Holds</a></li><li><a href="#vacancy">Vacancy</a></li><li><a href="#sleep">Sleep</a></li><li><a href="#lights">Lights, groups and relays</a></li><li><a href="#commands">Commands</a></li><li><a href="#restarts">Restarts</a></li><li><a href="#edge-cases">Edge cases</a></li></ol></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -61,7 +64,7 @@
 
     <section>
       <h2 id="controller">One controller per room</h2>
-      <p>Each entry runs one room. It listens to the entities you mapped and to service calls aimed at them, and it re-evaluates whenever one of them changes and on a 30-second tick. Separate policies decide what each function should do. Only the room controller sends commands, one call per decision, and only to entities inside the room's mapping.</p>
+      <p>Each room listens to its mapped entities and service calls. It checks for changes on events and every 30 seconds. An optional <a href="zones.html">HVAC zone</a> owns a shared thermostat separately.</p>
       <p>With a function's control off, the decision sensor shows the call it would make and nothing is sent. With control on, the same decision becomes a real service call.</p>
     </section>
 
@@ -75,11 +78,14 @@
         <li>When the sensors come back reporting presence, the room is occupied without counting an entry. When they come back all off, a room that was occupied starts its vacancy countdown again.</li>
       </ul>
       <p>Motion sensors go quiet when someone sits still. If the room empties while people are in it, lengthen the vacancy delay or add a sensor that detects presence without movement.</p>
+      <h3>Activity and presence</h3>
+      <p>A pulse can start occupancy. For a laundry closet, select the door contact under <strong>Openings and events that count as presence</strong>. Opening the door counts once. Leaving it open does not keep the room occupied.</p>
+      <p>In a kitchen, use motion for entry and a task toggle or appliance-running binary sensor under <strong>Signals that keep the room occupied</strong>. The appliance alone cannot start occupancy. Its extension ends when the signal clears or the configured limit passes since the last activity. The ordinary vacancy delay then applies. For appliance wattage, use a Home Assistant Threshold helper.</p>
     </section>
 
     <section>
       <h2 id="entry">Entry</h2>
-      <p>An entry is occupancy going from off to on. It is the only moment Home Aware turns a light on, and only when every condition holds:</p>
+      <p>An entry is occupancy going from off to on. Scheduled <a href="nights.html">wake lighting</a> works separately. Entry lighting requires all of these conditions:</p>
       <ul class="notes">
         <li>Lighting is not held.</li>
         <li>Every mapped light is available and every group still has the members it had when you saved the room.</li>
@@ -149,7 +155,7 @@ kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pr
 
     <section>
       <h2 id="sleep">Sleep</h2>
-      <p>Any sleep signal on means asleep. All off, or none mapped, means awake. No signal on and at least one unknown counts as unknown, which lighting treats as asleep.</p>
+      <p>A room's bedtime changes the light level for entry and can dim existing lights. Actual sleep comes from bed sensors, other sleep signals or a playing sound machine with a matching favorite. Lighting treats an unknown sleep signal as asleep. A stay condition lets an unused guest room follow normal lighting. A confirmed sleeper stays protected past the scheduled end until the source clears.</p>
       <p>While asleep there is no entry turn-on and no adjustment, and a sleep signal turning on cancels a lighting turn-on that is still on its way. The thermostat uses the room's sleep limits, fans and purifiers stay at their lowest speed, and blinds do not move. The vacancy turn-off still happens.</p>
     </section>
 
@@ -167,8 +173,8 @@ kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pr
 
     <section>
       <h2 id="commands">Commands</h2>
-      <p>Each decision becomes at most one service call, and Home Aware waits for it to finish, for up to 30 seconds. Every call carries its own context. A state change that arrives within 15 seconds and matches the command, brightness within 5% and color temperature within 100&nbsp;K, counts as Home Aware's own; anything else is a manual change. Blinds and vents get 90 seconds because they move slowly.</p>
-      <p>Lighting has no wait between commands. Comfort functions do: 5 minutes for a fan, 10 for a purifier, 15 for humidity equipment, blinds and vents, and for a thermostat 15 minutes and no more than 24 writes a day. While a function waits, its decision reads <code>waiting</code>.</p>
+      <p>Each room command has its own context and a 30-second timeout. A matching light report within 15 seconds can confirm the command. Blinds and vents get 90 seconds to report their position. A forced zone waits for mode confirmation before sending a target.</p>
+      <p>The <a href="reference.html#timings">timing table</a> lists the waits between commands and the separate thermostat limits.</p>
     </section>
 
     <section>
@@ -200,7 +206,7 @@ kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pr
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

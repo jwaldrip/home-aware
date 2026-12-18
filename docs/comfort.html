@@ -35,10 +35,13 @@
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html" aria-current="page"><span>Comfort</span></a>
             <ol class="toc"><li><a href="#before">Before you start</a></li><li><a href="#readings">How readings are taken</a></li><li><a href="#thermostat">Shared thermostat</a></li><li><a href="#fan">Circulation fan</a></li><li><a href="#purifier">Particle purifier</a></li><li><a href="#humidity">Humidity equipment</a></li><li><a href="#blind">Blind</a></li><li><a href="#vent">Supply vent</a></li><li><a href="#advisory">Ventilation advisory</a></li><li><a href="#never">What comfort control never does</a></li></ol></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -94,7 +97,8 @@
       <figure class="wide">
         <img src="assets/diagrams/zone.svg" width="960" height="470" alt="Worked example of three rooms sharing one thermostat while heating. Described in the text below.">
       </figure>
-      <p>Pick the same thermostat in every room it serves. Home Aware then plans one setpoint for all of them:</p>
+      <p>For explicit membership, scheduled priority or forced heat and cool cycles, <a href="zones.html">create a named HVAC zone</a>. That zone takes over thermostat decisions from its rooms.</p>
+      <p>The following rules describe the original room-based approach. Without a named zone, pick the same thermostat in every room it serves. Home Aware plans one setpoint for all of them:</p>
       <ol class="notes">
         <li>Only rooms that are occupied or asleep count, and a sleeping room uses its sleep limits. If any room's occupancy or sleep is unknown, nothing changes.</li>
         <li>Rooms with Climate control on ask for changes. Every counting room on the thermostat can veto one, including rooms whose control is off: the gap between each room's temperature and its limits caps how far the setpoint may move.</li>
@@ -104,7 +108,7 @@
       </ol>
       <p>The baseline is your setpoint as Home Aware first finds it, kept across restarts. Change the setpoint, mode or preset yourself and Home Aware treats it as a manual change: climate is held in every room on that thermostat, and when the hold ends your new setting becomes the baseline. A failed or unconfirmed write holds climate too, but keeps the old baseline.</p>
       <p>Writes are rationed per thermostat: at least 15 minutes apart and no more than 24 in any 24 hours. Each write must show up on the thermostat within 3 minutes, or Home Aware stops and holds climate.</p>
-      <p>Home Aware works only with a thermostat in heat or cool mode with a single target temperature that reports its own unit, minimum, maximum and target step, so it can round each proposal to a supported step. It never changes the HVAC mode, the fan mode or a preset, and never writes a heat and cool range.</p>
+      <p>Room-based control needs a heat or cool mode with one target temperature, a native unit, limits and a target step. It does not change modes, presets or dual ranges.</p>
       <p>The optional <strong>Require this switch for thermostat control</strong> field takes an <code>input_boolean</code> or <code>switch</code>. While it is off, that room stops asking for changes, which suits an away mode or a seasonal shutoff. If it is off in every room with climate control on, the thermostat is left alone.</p>
       <p>While no room on the thermostat has climate control on, every room shows the same proposal and nothing is sent. Once one room has it on, only rooms with control on, and with their required switch on, can ask for a change. The others read <code>excluded</code>, and their limits still cap the setpoint while they are occupied or asleep.</p>
     </section>
@@ -174,7 +178,7 @@
     <section>
       <h2 id="never">What comfort control never does</h2>
       <ul class="notes">
-        <li>Change an HVAC mode, a fan mode or a dual setpoint.</li>
+        <li>Change an HVAC mode outside a forced zone, set a fan mode or write a dual setpoint.</li>
         <li>Switch humidity equipment on or off or change its mode.</li>
         <li>Close a vent, or move a blind during sleep.</li>
         <li>Use a special fan preset.</li>
@@ -184,7 +188,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
