@@ -24,6 +24,7 @@ class Plant(Thermostat):
         super().__init__(False, 1, mode)
         self.fail_off = self.fail_target = self.ignore_mode = False
         self.gate = None
+        self.on_mode = None
         self.apply_mode(mode)
 
     def apply_mode(self, mode):
@@ -40,6 +41,8 @@ class Plant(Thermostat):
             return
         self.apply_mode(hvac_mode)
         self.async_write_ha_state()
+        if self.on_mode:
+            self.on_mode(hvac_mode)
         if self.gate and hvac_mode != "off":
             self.gate.set()
             await asyncio.Event().wait()
@@ -184,6 +187,42 @@ class TestHvacZone(CoreCase):
         self.assertEqual(self.plant.commands, [("mode", "heat"), ("mode", "off")])
         self.assertFalse(zone.enabled)
 
+    async def test_lost_demand_after_mode_prevents_forced_target(self):
+        zone = await self.setup_zone()
+        self.plant.on_mode = lambda mode: self.sample(FIRST, 71) if mode == "heat" else None
+        await self.enable(zone, SCOPE)
+        await self.advance(181)
+        self.assertEqual(self.plant.commands, [("mode", "heat"), ("mode", "off")])
+        self.assertFalse(zone.enabled)
+
+    async def test_missing_input_during_run_releases_control(self):
+        await self.setup_zone()
+        await self.start_heat()
+        self.sample(SECOND, "unavailable")
+        await self.settle()
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.assertEqual(self.zone.decisions[SCOPE][1]["reason"], "invalid_room_temperature")
+        self.sample(SECOND, 70)
+        await self.settle()
+        await self.advance(200)
+        self.assertEqual(len(self.plant.commands), 3)
+
+    async def test_gentle_does_not_leave_offset_after_hard_limit(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT, strategy="gentle", priority_temp=65)
+        await self.enable(zone, SCOPE)
+        self.assertEqual(self.plant.commands, [("target", 73)])
+        self.sample(SECOND, 80)
+        await self.settle()
+        self.assertEqual(self.plant.commands, [("target", 73), ("target", 70)])
+
+    async def test_gentle_failure_never_uses_a_mode_command(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT, strategy="gentle")
+        self.plant.fail_target = True
+        await zone.enable(SCOPE, True)
+        await self.settle()
+        self.assertFalse(zone.enabled)
+        self.assertEqual(self.plant.commands, [("target", 71)])
+
     async def test_schedule_release_at_window_end_restores_previous_setpoint(self):
         zone = await self.setup_zone(mode=HVACMode.HEAT, scheduled=True)
         with patch("custom_components.home_aware.hvac_zone.local_time") as local:
@@ -209,7 +248,6 @@ class TestHvacZone(CoreCase):
         self.assertEqual(self.first.decisions["climate"][1]["reason"], "zone_owned")
         self.assertFalse(self.plant.commands)
         await self.hass.config_entries.async_remove(zone.entry.entry_id)
-        self._cleanups.pop()
         await self.settle()
         self.assertFalse(self.first.active["climate"])
         self.assertFalse(self.plant.commands)

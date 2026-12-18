@@ -81,8 +81,12 @@ class CoreCase(unittest.IsolatedAsyncioTestCase):
         await self.settle()
         entry = result["result"]
         self.assertEqual(entry.state.value, "loaded")
-        self.addAsyncCleanup(self.hass.config_entries.async_unload, entry.entry_id)
+        self.addAsyncCleanup(self._unload_if_present, entry.entry_id)
         return entry.runtime_data
+
+    async def _unload_if_present(self, entry_id):
+        if self.hass.config_entries.async_get_entry(entry_id):
+            await self.hass.config_entries.async_unload(entry_id)
 
     def entity(self, room, domain, key):
         unique = f"{room.entry.entry_id}_{key}"

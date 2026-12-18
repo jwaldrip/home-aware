@@ -4,8 +4,9 @@ import asyncio
 from dataclasses import dataclass
 
 from homeassistant.components.climate import DATA_COMPONENT, ClimateEntityFeature
-from homeassistant.core import Context
+from homeassistant.core import Context, State
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
 from .common import valid, value
@@ -27,7 +28,7 @@ def signature(state):
 
 @dataclass(frozen=True, slots=True)
 class Device:
-    state: object
+    state: State
     grid: tuple[str, float, float]
     step: float
     precision: float
@@ -106,22 +107,36 @@ class Actuator:
                                                            device.precision))
         zone.saved["pending"] = pending
         await zone.persist()
+        if not releasing and mode != "off":
+            # Store.async_save logs write failures instead of raising them. Do
+            # not take over a thermostat without a recoverable handoff record.
+            reader = Store(hass, zone.store.version, zone.store.key, read_only=True)
+            saved = await reader.async_load()
+            if not saved or saved.get("pending") != pending or not saved.get("snapshot"):
+                raise HandoffError("journal_unavailable")
+        if zone.saved.get("pending") is not pending:
+            raise HandoffError("preempted")
         if not releasing and not zone.can_dispatch(mode, target):
             raise HandoffError("inputs_changed")
         if signature(hass.states.get(eid)) != pending["before"]:
-            raise HandoffError("thermostat_changed_during_save")
+            zone.override("thermostat_changed_during_save")
+            raise HandoffError("preempted")
         context = Context()
         self.context = context.id
         self.response.clear()
         async with asyncio.timeout(30):
             await hass.services.async_call("climate", service, {"entity_id": [eid], **args},
                                            blocking=True, context=context)
-        if not matches(pending, hass.states.get(eid)):
+        if zone.saved.get("pending") is pending and not matches(pending, hass.states.get(eid)):
             async with asyncio.timeout(ACK_SECONDS):
                 await self.response.wait()
         state = hass.states.get(eid)
+        if zone.saved.get("pending") is not pending:
+            raise HandoffError("preempted")
         if not matches(pending, state):
             raise HandoffError("unconfirmed_command")
         zone.saved["observed"] = signature(state)
         zone.saved.pop("pending", None)
         await zone.persist()
+        if "snapshot" not in zone.saved:
+            raise HandoffError("preempted")
