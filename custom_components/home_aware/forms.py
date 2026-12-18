@@ -56,8 +56,13 @@ def optional_sections(unit):
         vol.Required("shade_position", default=20): number(0, 95),
         vol.Optional("vent"): entities("cover", False, "damper"),
     }
-    return {vol.Optional(name, default=dict): section(vol.Schema(fields), {"collapsed": True})
-            for name, fields in zip(GROUPS, (comfort, air, covers), strict=True)}
+    result = {}
+    for name, fields in zip(GROUPS, (comfort, air, covers), strict=True):
+        schema = vol.Schema(fields)
+        # The frontend initializes a collapsed section from its parent default.
+        # An empty dict masks required child defaults even when Core accepts it.
+        result[vol.Optional(name, default=schema({}))] = section(schema, {"collapsed": True})
+    return result
 
 
 def flatten(options):

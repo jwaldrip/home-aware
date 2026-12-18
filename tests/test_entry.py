@@ -1,5 +1,11 @@
 """Home Aware entry path in a real Home Assistant instance."""
 
+import unittest
+
+import probatio
+from homeassistant.helpers.config_validation import custom_serializer
+
+from custom_components.home_aware.forms import optional_sections
 from harness import CoreCase
 
 LIGHT = "light.reading_lamp"
@@ -7,6 +13,20 @@ MOTION = "binary_sensor.study_motion"
 BUTTON = "event.wall_button"
 MODES = {"supported_color_modes": {"color_temp", "xy"}, "min_color_temp_kelvin": 2000,
          "max_color_temp_kelvin": 5000, "color_mode": "color_temp"}
+
+
+class TestRoomForm(unittest.TestCase):
+    def test_collapsed_sections_are_submittable_without_opening_them(self):
+        for unit in ("°C", "°F"):
+            sections = probatio.Schema(optional_sections(unit))
+            serialized = probatio.to_field_list(sections, custom_serializer=custom_serializer)
+            for group in serialized:
+                defaults = group["default"]
+                for field in group["schema"]:
+                    if field["required"]:
+                        self.assertIn(field["name"], defaults, group["name"])
+                self.assertLess(defaults.get("low", 0), defaults.get("high", 1))
+            self.assertEqual(sections({}), {g["name"]: g["default"] for g in serialized})
 
 
 class TestEntry(CoreCase):
