@@ -1,0 +1,1248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HVAC zones · Home Aware</title>
+<meta name="description" content="Group the rooms one thermostat serves, put one room first all day or on a daily schedule, and keep every room between a minimum and a maximum while the zone is in control. Gentle zones adjust the setpoint; forced zones, which you opt into, may switch heat, cool and off.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="HVAC zones · Home Aware">
+<meta property="og:description" content="Group the rooms one thermostat serves, put one room first all day or on a daily schedule, and keep every room between a minimum and a maximum while the zone is in control. Gentle zones adjust the setpoint; forced zones, which you opt into, may switch heat, cool and off.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html" aria-current="page"><span>HVAC zones</span></a>
+            <ol class="toc"><li><a href="#owner">One thermostat, one owner</a></li><li><a href="#try">Try a zone</a></li><li><a href="#window">The priority window</a></li><li><a href="#limits">Minimum and maximum</a></li><li><a href="#gentle">Gentle</a></li><li><a href="#forced">Forced</a></li><li><a href="#consent">Consent, holds and handing back</a></li><li><a href="#vents">Vents</a></li><li><a href="#before">Before forced control goes on</a></li></ol></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>HVAC zones</h1>
+      <p class="lede">A zone takes one thermostat and the rooms it serves. It keeps every one of those rooms between a minimum and a maximum temperature, and it can put one priority room first, all day or on a daily schedule. A gentle zone only adjusts the setpoint. A forced zone, which you opt into, may switch the thermostat between heat, cool and off.</p>
+    </header>
+
+    <section>
+      <h2 id="owner">One thermostat, one owner</h2>
+      <p>An HVAC zone is an entry of its own, beside your rooms. Open Settings › Devices &amp; services › Add integration › Home Aware and choose <strong>Add an HVAC zone</strong>. The form asks for a name, the thermostat, the rooms, the priority room, the priority window, the control strategy, the minimum and maximum room temperatures, the forced targets and the manual hold. <a href="setup.html#add-a-zone">The zone form, field by field</a></p>
+      <ul class="notes">
+        <li>Only rooms with a room temperature sensor appear in the list, and a room can belong to one zone. Every room whose own form already names this thermostat has to be in it. A room's own thermostat field can name the zone's thermostat or stay empty, but a supply vent in that room still needs it.</li>
+        <li>The thermostat is fixed once the zone exists, and a thermostat can have one zone. To move a zone, delete it and add another.</li>
+        <li>Rooms keep their own settings. A room whose form names the zone's thermostat stops writing to it: its Climate control switches off and its decision reads <code>blocked</code> with the reason <code>zone_owned</code>. It cannot be switched back on while the zone exists, and after the zone is deleted it stays off until you switch it on.</li>
+        <li>The zone adds three entities to a service device named Home Aware and the zone's name, with no area: <strong>HVAC zone control</strong>, a switch that starts off; <strong>HVAC zone decision</strong>, a sensor; and <strong>Resume automation</strong>, a button.</li>
+      </ul>
+      <p>With control off, the decision carries every call the zone would make. This is a forced zone called North, captured from Home Assistant Core with synthetic entities and reformatted for reading:</p>
+      <pre><code>sensor.home_aware_north_hvac_zone_decision: would_heat
+  control_enabled: false
+  reason: heat
+  thermostat: climate.central
+  strategy: forced
+  rooms: [Studio, Hall]
+  priority: Studio
+  in_window: true
+  calls:
+    - {service: climate.set_hvac_mode, hvac_mode: heat}
+    - {service: climate.set_temperature, temperature: 78.0}
+service calls: 0</code></pre>
+      <p class="small">The thermostat was off at 70&nbsp;°F. The Studio, the priority room, read 69&nbsp;°F against its own 70 to 72&nbsp;°F, and the Hall read 71&nbsp;°F. Default limits and targets.</p>
+    </section>
+
+    <section>
+      <h2 id="try">Try a zone</h2>
+      <p>This preview plans with the same rules as the integration's gentle and forced policies, on four made-up rooms through one made-up night with made-up physics. It is a drawing to learn from, not a forecast of your house. Home Assistant's own zone form is a normal settings dialog, and nothing on this page connects to it.</p>
+      <ol class="steps walk">
+        <li><span>Press <b>Play</b>. Control is off, so the decision only says what the zone would send and the count of calls sent stays at 0.</span></li>
+        <li><span>Choose <b>Forced</b> and play again. Just after 21:00 the bedroom, the priority room, is below its own limits, so the zone waits 3 minutes, then would set the thermostat to 78&nbsp;°F.</span></li>
+        <li><span>Switch <b>HVAC zone control</b> on. The same calls are now sent. Watch the 10 minute rest after every stop and the hand-back at 08:00.</span></li>
+        <li><span>Tick <b>Changed by hand</b>. The zone holds for 60 minutes and never puts its own setting back over yours.</span></li>
+        <li><span>Then try All day, the warm night, a thermostat left in cool, or limits the form would refuse.</span></li>
+      </ol>
+
+      <div class="bench" data-zone-bench>
+        <div class="bench-head"><b>HVAC zone preview</b><span>Illustrative only. Fahrenheit, a thermostat with a 60 to 90&nbsp;°F range and 1&nbsp;°F steps.</span></div>
+        <div class="bench-setup">
+          <fieldset class="bench-rooms">
+            <legend>Rooms</legend>
+            <table class="checklist">
+              <thead><tr><th scope="col">In zone</th><th scope="col">Room</th><th scope="col">Priority</th><th scope="col">Tonight</th></tr></thead>
+              <tbody>
+                <tr><td><input type="checkbox" id="zp-in-bedroom" data-member="bedroom" checked></td><th scope="row"><label for="zp-in-bedroom">Bedroom</label></th><td><input type="radio" name="zp-first" value="bedroom" checked aria-label="Bedroom is the priority room"></td><td>asleep 21:15 to 06:45</td></tr>
+                <tr><td><input type="checkbox" id="zp-in-study" data-member="study" checked></td><th scope="row"><label for="zp-in-study">Study</label></th><td><input type="radio" name="zp-first" value="study" aria-label="Study is the priority room"></td><td>in use until 22:30</td></tr>
+                <tr><td><input type="checkbox" id="zp-in-guest" data-member="guest" checked></td><th scope="row"><label for="zp-in-guest">Guest room</label></th><td><input type="radio" name="zp-first" value="guest" aria-label="Guest room is the priority room"></td><td>empty, door shut</td></tr>
+                <tr><td><input type="checkbox" id="zp-in-den" data-member="den" checked></td><th scope="row"><label for="zp-in-den">Den</label></th><td><input type="radio" name="zp-first" value="den" aria-label="Den is the priority room"></td><td>in use until 21:00</td></tr>
+              </tbody>
+            </table>
+            <p class="small">Every room keeps the default comfort limits: 68 to 74&nbsp;°F awake, 66 to 72&nbsp;°F asleep. A room left out of the zone is still heated by the same furnace; the zone just stops watching it.</p>
+          </fieldset>
+          <fieldset class="bench-zone">
+            <legend>Zone</legend>
+            <div class="rows">
+              <span class="name">Priority window</span>
+              <span class="pick"><label><input type="radio" name="zp-window" value="all_day"> All day</label> <label><input type="radio" name="zp-window" value="scheduled" checked> Daily schedule</label></span>
+              <span class="name">Schedule</span>
+              <span class="pick"><input type="time" id="zp-start" value="21:00" aria-label="Schedule starts"> <input type="time" id="zp-end" value="08:00" aria-label="Schedule ends"></span>
+              <span class="name">Strategy</span>
+              <span class="pick"><label><input type="radio" name="zp-strategy" value="gentle" checked> Gentle</label> <label><input type="radio" name="zp-strategy" value="forced"> Forced</label></span>
+              <label class="name" for="zp-floor">Minimum, maximum</label>
+              <span class="pick"><input type="number" id="zp-floor" value="62" min="50" max="89.6" step="0.5"> <input type="number" id="zp-ceiling" value="80" min="50" max="89.6" step="0.5" aria-label="Maximum room temperature"></span>
+              <label class="name" for="zp-heat">Forced heating, cooling</label>
+              <span class="pick"><input type="number" id="zp-heat" value="78" min="50" max="89.6" step="0.5"> <input type="number" id="zp-cool" value="65" min="50" max="89.6" step="0.5" aria-label="Forced cooling target"></span>
+              <label class="name" for="zp-hold">Manual hold, minutes</label>
+              <span class="pick"><input type="number" id="zp-hold" value="60" min="0" max="1440" step="1"></span>
+            </div>
+          </fieldset>
+          <fieldset class="bench-night">
+            <legend>Night</legend>
+            <div class="rows">
+              <span class="name">Weather</span>
+              <span class="pick"><label><input type="radio" name="zp-weather" value="cold" checked> Cold</label> <label><input type="radio" name="zp-weather" value="warm"> Warm</label></span>
+              <label class="name" for="zp-mode">Thermostat</label>
+              <span class="pick"><select id="zp-mode"><option value="heat" selected>heat</option><option value="cool">cool</option><option value="off">off</option></select> <input type="number" id="zp-set" value="68" min="60" max="90" step="1" aria-label="Thermostat setpoint"></span>
+              <label class="name"><input type="checkbox" id="zp-hand"> Changed by hand</label>
+              <span class="pick"><input type="time" id="zp-hand-at" value="02:00" aria-label="Changed by hand at"> <span class="small" data-hand-note>to heat at 72</span></span>
+              <label class="name"><input type="checkbox" id="zp-resume"> Resume pressed</label>
+              <span class="pick"><input type="time" id="zp-resume-at" value="02:30" aria-label="Resume automation pressed at"></span>
+            </div>
+          </fieldset>
+          <div class="bench-clock">
+            <svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Twenty-four hour time clock showing the priority window" data-dial></svg>
+            <p class="clock-read"><output data-clock>18:00</output> <span data-clock-state>outside the window</span></p>
+          </div>
+        </div>
+        <div class="bench-run">
+          <button type="button" class="stamp" data-play>Play</button>
+          <label class="scrub"><span>Time</span> <input type="range" min="0" max="960" step="1" value="0" data-scrub aria-describedby="zp-scrub-help"></label>
+          <label class="consent"><input type="checkbox" role="switch" data-control> HVAC zone control</label>
+          <p class="tally" data-tally>Calls sent: 0</p>
+          <p class="small" id="zp-scrub-help">The night runs from 18:00 to 10:00. Drag, use the arrow keys, or click the chart.</p>
+        </div>
+        <p class="bench-error" role="status" data-error hidden></p>
+        <figure class="bench-plot">
+          <div class="plot" data-chart></div>
+          <figcaption class="small">Room temperatures through the night. Shaded: the priority window. Hatched: below the minimum and above the maximum. The pale band is the priority room's own limits. Underneath is the thermostat: amber for heat, hatched for cool, empty for off, a heavy rule while it runs, solid triangles for calls sent, open triangles where a call is only proposed, and a red outline while the zone is held.</figcaption>
+          <table class="legend" data-legend></table>
+        </figure>
+        <div class="bench-read">
+          <div class="bench-seq">
+            <h3>Sequence of operations</h3>
+            <ol data-seq></ol>
+          </div>
+          <div class="bench-dec">
+            <h3>HVAC zone decision</h3>
+            <pre data-decision aria-live="polite"></pre>
+            <h3>The night so far</h3>
+            <ol class="log" data-log></ol>
+          </div>
+        </div>
+      </div>
+      <noscript><p class="redline"><strong>The preview needs JavaScript.</strong> The sections below describe the same rules in words.</p></noscript>
+    </section>
+
+    <section>
+      <h2 id="window">The priority window</h2>
+      <ul class="notes">
+        <li><strong>All day</strong>, the form's default, is always on. <strong>Daily schedule</strong> runs from its start time up to its end time on Home Assistant's local clock. An end earlier than the start falls on the next day: the defaults, 21:00 to 08:00, cover the night.</li>
+        <li>Inside the window the priority room counts even when nobody is detected in it. It uses its own comfort limits: its sleep limits while it is asleep, otherwise its awake limits or its limit helpers. If its Require this switch for thermostat control is off, the zone stands aside (<code>disabled_by_helper</code>).</li>
+        <li>Outside the window a forced zone hands the thermostat back and waits (<code>outside_window</code>). A gentle zone works like rooms sharing a thermostat: occupied and sleeping rooms ask for changes, and a room whose required switch is off only counts toward the limits.</li>
+        <li>Every room's temperature and sleep state are needed. One missing reading or unknown sleep state blocks the zone, and a zone that owns the thermostat hands it back at once.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="limits">Minimum and maximum</h2>
+      <p>The minimum and maximum room temperatures are limits for every room in the zone, occupied or empty. They default to 62 and 80&nbsp;°F, or 17 and 27&nbsp;°C, and sit inside 50 to 89.6&nbsp;°F (10 to 32&nbsp;°C) with the minimum below the maximum.</p>
+      <p>They apply only while the zone is in control: HVAC zone control on, no hold, every room's temperature and sleep state available, and for a forced zone, inside the priority window. While the zone only observes, is held, is missing a reading, or a forced zone waits outside its window, nothing here enforces them.</p>
+      <ul class="notes">
+        <li>A forced zone wants heat for a room at or below the minimum and cool for a room at or above the maximum, even while the priority room is comfortable. A limit outranks the priority room.</li>
+        <li>A forced zone stops heating at once when any room reaches the maximum, and cooling when any room reaches the minimum. No timer or cap delays that stop.</li>
+        <li>A gentle zone cannot stop the thermostat or change its mode. A room past a limit moves the setpoint at least 1&nbsp;°F (0.5&nbsp;°C) its way, still within 3&nbsp;°F of your own setting. When no setpoint fits, it waits (<code>outside_zone_limits</code>).</li>
+        <li>One room at the minimum while another is at the maximum leaves nothing safe to do (<code>conflicting_limits</code>): a forced zone stops, and a gentle zone goes back to your own setpoint.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="gentle">Gentle</h2>
+      <p>Gentle is the default: it adjusts the target in the current mode and nothing else, the way <a href="comfort.html#thermostat">rooms sharing a thermostat</a> do.</p>
+      <ul class="notes">
+        <li>Inside the window only the priority room asks for a change, by its own comfort limits. Outside it, occupied and sleeping rooms ask.</li>
+        <li>The setpoint stays within 3&nbsp;°F (1.67&nbsp;°C) of your own setting, never below it while heating or above it while cooling, and always between the minimum and the maximum. When no setpoint fits, the zone waits with <code>outside_zone_limits</code>.</li>
+        <li>It never changes the mode and never switches the thermostat off, not even to stop. Heat needed while the thermostat cools reads <code>mode_mismatch</code>, and a thermostat that is off reads <code>thermostat_unavailable_or_unsupported</code>.</li>
+        <li>When it cannot plan after it has written, it puts your own setpoint back. If someone changed the mode meanwhile, it holds instead.</li>
+        <li>Writes are rationed: at least 15 minutes apart and no more than 24 a day. While it waits, the decision reads <code>waiting</code>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="forced">Forced</h2>
+      <p>Forced control takes two choices: Forced as the zone's control strategy, then HVAC zone control switched on. The form accepts Forced only when the thermostat lists heat, cool and off, and when the minimum, the forced cooling target, the forced heating target and the maximum sit in that order inside the thermostat's own range, with cooling below heating.</p>
+      <p>A forced zone calls <code>climate.set_hvac_mode</code> with heat, cool or off, and <code>climate.set_temperature</code> with one target: the forced heating target, 78&nbsp;°F (25.5&nbsp;°C) by default and never above the maximum, or the forced cooling target, 65&nbsp;°F (18.5&nbsp;°C) by default and never below the minimum, rounded inward to the thermostat's own step. It sets the mode first and the target only once the mode shows. It never writes a heat and cool range, a fan mode or a preset, and it leaves alone a thermostat with an active preset.</p>
+      <h3>Sequence of operations</h3>
+      <ol class="notes sequence">
+        <li>Outside the priority window, hand the thermostat back.</li>
+        <li>One room at the minimum and another at the maximum: stop and wait.</li>
+        <li>Heating with a room at the maximum, or cooling with a room at the minimum: stop now.</li>
+        <li>Two hours of continuous heating or cooling: stop.</li>
+        <li>A reading, a sleep state, a limit or the mode is unusable: start nothing, and hand back a thermostat the zone owns.</li>
+        <li>While running, stop once the job is done. For the priority room, that is the far side of its own limits: above the top while heating, below the bottom while cooling. For a start caused by a limit, every room must be 1&nbsp;°F (0.5&nbsp;°C) back inside the limits and the priority room back inside its own.</li>
+        <li>Otherwise want heat for a room at the minimum, or cool for a room at the maximum. Failing that, want heat or cool for a priority room outside its own limits.</li>
+        <li>After a stop, the opposite direction waits until the priority room is 1&nbsp;°F (0.5&nbsp;°C) past its other limit, so the small overshoot after a run never starts the opposite equipment (<code>coasting</code>). A room at a limit is not held back by this.</li>
+        <li>Wait until the want has held for 3 minutes.</li>
+        <li>Wait until 10 minutes have passed since the last stop, including a change between heat and cool.</li>
+        <li>After 24 starts in 24 hours, start nothing more and hand the thermostat back.</li>
+        <li>A thermostat in the opposite mode is switched off first, and the start waits out the rest above.</li>
+        <li>Start: set the mode, then the target.</li>
+      </ol>
+      <p>The priority room's own limits have to sit strictly between the forced cooling and heating targets, or the zone does nothing (<code>invalid_force_targets</code>). Between cycles inside the window the thermostat rests in off. The zone takes over only from heat, cool or off (<code>unrestorable_mode</code>).</p>
+    </section>
+
+    <section>
+      <h2 id="consent">Consent, holds and handing back</h2>
+      <ul class="notes">
+        <li>HVAC zone control starts off. While it is off, the decision shows the calls the zone would make, and nothing is sent or owned. Switching it on sends nothing by itself; the zone acts at its next decision.</li>
+        <li>Anything else that changes the thermostat, whether a person, its own schedule, an automation or a scene, holds the zone (<code>manual_override</code>). The hold lasts the zone's manual hold, 60 minutes by default. With 0, it lasts until you press the zone's Resume automation. The end of the window and switching control off and on do not end a hold.</li>
+        <li>The zone never puts its own setting back over somebody else's change. When the hold ends it plans again from the thermostat as you left it, and your setting is what it hands back later.</li>
+        <li>When the window ends, when you switch control off, or when a reading goes missing, the zone hands the thermostat back: the mode it found when it took over, then the setpoint, kept between the minimum and the maximum. Editing, reloading, disabling or deleting the zone does the same and leaves control off. A plain restart keeps control as it was, and a thermostat changed while Home Assistant was stopped holds the zone.</li>
+        <li>A forced zone does not hand back by switching straight from heating to cooling or the reverse, by returning to a mode that a room's limit has just stopped, or by restarting the mode it found within 10 minutes of running the other way. It leaves the thermostat off instead, switches HVAC zone control off, holds the zone and raises an issue, <em>Check the thermostat</em>. Set the thermostat yourself, then press Resume automation.</li>
+        <li>If a command fails or does not show on the thermostat within 3 minutes, the zone switches HVAC zone control off. A forced zone also sets the thermostat to off; a gentle zone only puts your setpoint back. If even that fails, an issue appears under Settings › System › Repairs, <em>Check the thermostat</em>, and control cannot be switched on again until the thermostat shows off.</li>
+      </ul>
+      <p class="redline"><strong>A thermostat schedule left running holds the zone every time it changes the setpoint.</strong> Use a manual mode without a programmed schedule, and turn off every other automation that writes the thermostat, before control goes on.</p>
+    </section>
+
+    <section>
+      <h2 id="vents">Vents</h2>
+      <p>A supply vent stays under its own room's Vent control, waits 15 minutes between its own commands and only ever opens. In a room whose thermostat belongs to a zone, it opens only while the zone is in control and serves the room: zone control on, no hold, the room occupied or asleep, or the priority room during the window. A forced zone serves rooms only while it is heating or cooling. The vent then opens for matching demand, the thermostat actively heating while the room is below its own lower limit or cooling while it is above its upper limit. Otherwise its decision reads <code>idle</code> with <code>no_zone_demand</code>. It never closes a vent. <a href="comfort.html#vent">Supply vents</a></p>
+    </section>
+
+    <section>
+      <h2 id="before">Before forced control goes on</h2>
+      <ol class="steps">
+        <li><span>Put the thermostat in a manual mode with no programmed schedule and no active preset, and turn off every automation or integration feature that writes its mode or setpoint.</span></li>
+        <li><span>Set it to the mode and setpoint you want back after each window. That is what the zone restores.</span></li>
+        <li><span>Add the zone with Gentle, leave control off and read HVAC zone decision through a window or two.</span></li>
+        <li><span>Change the control strategy to Forced under Configure, check the proposed calls, then switch HVAC zone control on.</span></li>
+        <li><span>Stay nearby for the first cycle, and check the logbook for thermostat writes the zone did not make.</span></li>
+      </ol>
+      <p class="redline"><strong>Nothing here has been measured on a physical thermostat.</strong> How fast it confirms a mode, what it reports while off and whether a cloud service reorders commands all need a check on your own equipment.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.2.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+<script>
+// HVAC zone preview. Everything below runs in this page; nothing is fetched or sent.
+(() => {
+  "use strict";
+
+  // ---------------------------------------------------------------------------
+  // Policy: a port of climate_policy.py and force_policy.py. Same names, same
+  // order of checks, Fahrenheit and Celsius. Times are epoch seconds.
+  // ---------------------------------------------------------------------------
+  const SAFE = { "°F": [50, 89.6], "°C": [10, 32] };
+  const AMBIENT = { "°F": [32, 104], "°C": [0, 40] };
+  const MARGIN = { "°F": 1, "°C": 0.5 };
+  const CONFIRM = 180, REST = 600, MAX_RUN = 7200, STARTS = 24;
+
+  const value = (raw) => {
+    if (typeof raw === "boolean" || raw === null || raw === undefined) return null;
+    if (typeof raw === "string" && raw.trim() === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+  const valid = (state) => Boolean(state) && state.state !== "unknown" && state.state !== "unavailable";
+  const convert = (n, source, target) => {
+    if (n === null || n === undefined || !["°C", "°F"].includes(source) || !["°C", "°F"].includes(target)) return null;
+    if (source === target) return n;
+    return target === "°C" ? (n - 32) / 1.8 : n * 1.8 + 32;
+  };
+  // Exact decimal arithmetic, as Python's Decimal(str(x)): a float's shortest
+  // text is the same in both languages, so ticks land on the same side of a limit.
+  const decimal = (x) => {
+    const [digits, exponent = "0"] = String(x).toLowerCase().split("e");
+    const negative = digits.startsWith("-");
+    const [whole, fraction = ""] = digits.replace("-", "").split(".");
+    let mantissa = BigInt(whole + fraction), scale = fraction.length - Number(exponent);
+    if (scale < 0) { mantissa *= 10n ** BigInt(-scale); scale = 0; }
+    return [negative ? -mantissa : mantissa, scale];
+  };
+  const common = (...values) => {
+    const parts = values.map(decimal);
+    const scale = Math.max(...parts.map(([, s]) => s));
+    return [parts.map(([m, s]) => m * 10n ** BigInt(scale - s)), scale];
+  };
+  const floorDiv = (n, d) => (n >= 0n ? n / d : -((-n + d - 1n) / d));
+  const ceilDiv = (n, d) => -floorDiv(-n, d);
+  const roundHalfEven = (n, d) => {
+    const f = floorDiv(n, d), twice = 2n * (n - f * d);
+    if (twice !== d) return twice > d ? f + 1n : f;
+    return f % 2n === 0n ? f : f + 1n;
+  };
+
+  function setpoint(requested, lower, upper, minimum, step) {
+    if (lower > upper) return null;
+    const [[goal, low, high, origin, size], scale] = common(requested, lower, upper, minimum, step);
+    const first = ceilDiv(low - origin, size);
+    const last = floorDiv(high - origin, size);
+    if (first > last) return null;
+    let tick = roundHalfEven(goal - origin, size);
+    if (tick < first) tick = first;
+    if (tick > last) tick = last;
+    const exact = origin + tick * size;
+    const text = (exact < 0n ? -exact : exact).toString().padStart(scale + 1, "0");
+    const number = Number(`${exact < 0n ? "-" : ""}${text.slice(0, text.length - scale)}.${text.slice(text.length - scale) || "0"}`);
+    return number;
+  }
+
+  function comfortBand(room, unit) {
+    const low = value(room.sleeping ? room.sleep_low : room.low);
+    const high = value(room.sleeping ? room.sleep_high : room.high);
+    const [safeLow, safeHigh] = SAFE[unit];
+    if (low === null || high === null || low < safeLow || high > safeHigh || low + 0.5 > high) return null;
+    return [low, high];
+  }
+
+  function zoneLimits(limits, unit) {
+    const floor = value(limits[0]), ceiling = value(limits[1]);
+    if (!(unit in SAFE) || floor === null || ceiling === null) return null;
+    const [low, high] = SAFE[unit];
+    return low <= floor && floor < ceiling && ceiling <= high ? [floor, ceiling] : null;
+  }
+
+  function zoneExtremes(rooms, unit) {
+    const [low, high] = AMBIENT[unit];
+    let coldest = Infinity, hottest = -Infinity, complete = rooms.length > 0;
+    for (const room of rooms) {
+      const measured = value(room.temperature);
+      if (measured === null) { complete = false; continue; }
+      if (!(low <= measured && measured <= high)) complete = false;
+      coldest = Math.min(coldest, measured);
+      hottest = Math.max(hottest, measured);
+    }
+    return [coldest, hottest, complete];
+  }
+
+  function planClimate(thermostat, rooms, base, unit, { native_grid = null, limits = null } = {}) {
+    if (!valid(thermostat) || thermostat.domain !== "climate") return ["thermostat_unavailable", null];
+    if (thermostat.state !== "heat" && thermostat.state !== "cool") return ["unsupported_mode", null];
+    const attrs = thermostat.attributes;
+    const features = attrs.supported_features;
+    if (!Number.isInteger(features) || features < 0 || !(features & 1)
+        || (attrs.target_temp_low ?? null) !== null || (attrs.target_temp_high ?? null) !== null) {
+      return ["unsupported_target", null];
+    }
+    if (!["°C", "°F"].includes(unit) || ("temperature_unit" in attrs ? attrs.temperature_unit : unit) !== unit) {
+      return ["unit_mismatch", null];
+    }
+    let [safeLow, safeHigh] = SAFE[unit];
+    const [ambientLow, ambientHigh] = AMBIENT[unit];
+    const delta = unit === "°F" ? 3 : 5 / 3;
+    let [native, minimum, maximum] = native_grid || [unit, attrs.min_temp, attrs.max_temp];
+    minimum = value(minimum); maximum = value(maximum);
+    const step = value(attrs.target_temp_step);
+    const target = value(attrs.temperature);
+    const current = value(attrs.current_temperature);
+    const baseline = value(base);
+    const shown = convert(target, unit, native);
+    if (!["°C", "°F"].includes(native) || minimum === null || maximum === null
+        || step === null || !(0 < step && step <= maximum - minimum)
+        || target === null || !(minimum <= shown && shown <= maximum) || baseline === null
+        || current === null || !(ambientLow <= current && current <= ambientHigh)) {
+      return ["invalid_thermostat", null];
+    }
+    let minRise = -Infinity, maxRise = Infinity, guardLow = -Infinity, guardHigh = Infinity;
+    let atFloor = false, atCeiling = false;
+    if (limits !== null) {
+      const bounds = zoneLimits(limits, unit);
+      if (bounds === null) return ["invalid_limits", null];
+      [safeLow, safeHigh] = bounds;
+      const [coldest, hottest, complete] = zoneExtremes(rooms, unit);
+      if (!complete) return ["invalid_room_temperature", null];
+      guardLow = safeLow - coldest; guardHigh = safeHigh - hottest;
+      atFloor = guardLow >= 0; atCeiling = guardHigh <= 0;
+      if (atFloor && atCeiling) return ["conflicting_limits", null];
+      if (atFloor) minRise = Math.max(guardLow, MARGIN[unit]);
+      if (atCeiling) maxRise = Math.min(guardHigh, -MARGIN[unit]);
+    }
+    for (const room of rooms) {
+      const requesting = room.requesting ?? true;
+      if (limits !== null && !requesting) continue;
+      if (typeof room.occupied !== "boolean" || typeof room.sleeping !== "boolean") return ["unknown_presence", null];
+      if (limits === null && !room.occupied && !room.sleeping) continue;
+      const measured = value(room.temperature);
+      if (measured === null || !(ambientLow <= measured && measured <= ambientHigh)) return ["invalid_room_temperature", null];
+      const band = comfortBand(room, unit);
+      if (band === null) return ["invalid_comfort_band", null];
+      const [low, high] = band;
+      if (!atFloor && !atCeiling) {
+        guardLow = Math.max(guardLow, low - measured);
+        guardHigh = Math.min(guardHigh, high - measured);
+      }
+      if (requesting) {
+        if (!atCeiling) minRise = Math.max(minRise, low - measured);
+        if (!atFloor) maxRise = Math.min(maxRise, high - measured);
+      }
+    }
+    let lower = Math.max(safeLow, baseline - delta);
+    let upper = Math.min(safeHigh, baseline + delta);
+    let reason = "baseline", requested = baseline;
+    if (minRise > 0) {
+      if (guardHigh <= 0) return ["conflicting_demand", null];
+      if (thermostat.state !== "heat") return ["mode_mismatch", null];
+      reason = "heat"; requested = current + minRise;
+      lower = Math.max(lower, baseline);
+      upper = Math.min(upper, current + guardHigh);
+    } else if (maxRise < 0) {
+      if (guardLow >= 0) return ["conflicting_demand", null];
+      if (thermostat.state !== "cool") return ["mode_mismatch", null];
+      reason = "cool"; requested = current + maxRise;
+      lower = Math.max(lower, current + guardLow);
+      upper = Math.min(upper, baseline);
+    } else if ((baseline > target && baseline > current + guardHigh)
+               || (baseline < target && baseline < current + guardLow)) {
+      return ["conflicting_demand", null];
+    }
+    if (limits !== null) {
+      if (thermostat.state === "heat") upper = Math.min(upper, current + guardHigh);
+      else lower = Math.max(lower, current + guardLow);
+      if (lower > upper) return ["outside_zone_limits", null];
+    }
+    const tick = setpoint(convert(requested, unit, native), Math.max(minimum, convert(lower, unit, native)),
+                          Math.min(maximum, convert(upper, unit, native)), minimum, step);
+    const planned = convert(tick, native, unit);
+    if (planned === null || !(lower <= planned && planned <= upper)) return ["no_safe_target", null];
+    if (Math.abs(tick - shown) < step / 2) return ["steady", null];
+    return [reason, { service: "climate.set_temperature", targets: [thermostat.entity_id], data: { temperature: planned } }];
+  }
+
+  const clockSeconds = (text) => {
+    const [h, m, s = 0] = String(text).split(":").map(Number);
+    return h * 3600 + m * 60 + s;
+  };
+
+  function inWindow(cfg, secondsOfDay) {
+    if (cfg.window === "all_day") return true;
+    const start = clockSeconds(cfg.start), end = clockSeconds(cfg.end);
+    if (start > end) return secondsOfDay >= start || secondsOfDay < end;
+    return start <= secondsOfDay && secondsOfDay < end;
+  }
+
+  function forceTarget(cfg, mode, nativeGrid, stepSize) {
+    const unit = cfg.unit;
+    const bounds = zoneLimits([cfg.floor, cfg.ceiling], unit);
+    let [native, minimum, maximum] = nativeGrid;
+    minimum = value(minimum); maximum = value(maximum);
+    const step = value(stepSize);
+    if (bounds === null || !["°F", "°C"].includes(native) || minimum === null || maximum === null
+        || step === null || !(0 < step && step <= maximum - minimum) || !["heat", "cool"].includes(mode)) return null;
+    const goal = value(cfg[mode + "_to"]);
+    if (goal === null) return null;
+    let [lower, upper] = bounds;
+    if (mode === "heat") upper = Math.min(goal, upper);
+    else lower = Math.max(goal, lower);
+    const tick = setpoint(convert(goal, unit, native), Math.max(minimum, convert(lower, unit, native)),
+                          Math.min(maximum, convert(upper, unit, native)), minimum, step);
+    const planned = convert(tick, native, unit);
+    return planned !== null && lower <= planned && planned <= upper ? planned : null;
+  }
+
+  function planForce(cfg, rooms, memory, now) {
+    const action = memory.action ?? null;
+    const running = action === "heat" || action === "cool";
+    const clear = (reason, intent = null) => {
+      delete memory.want;
+      delete memory.want_since;
+      if (!running || intent === "off") delete memory.want_limit;
+      return [reason, intent];
+    };
+    if (cfg.strategy !== "forced") return clear("not_forced");
+    const mode = memory.mode;
+    if (!["off", "heat", "cool"].includes(mode)) return clear("unrestorable_mode");
+    const unit = cfg.unit;
+    const bounds = zoneLimits([cfg.floor, cfg.ceiling], unit);
+    if (bounds === null) return clear("invalid_limits");
+    const [floor, ceiling] = bounds;
+    const [coldest, hottest, complete] = zoneExtremes(rooms, unit);
+    const atFloor = coldest <= floor, atCeiling = hottest >= ceiling;
+    if (atFloor && atCeiling) return clear("conflicting_limits", running ? "off" : null);
+    if (action === "heat" && atCeiling) return clear("ceiling", "off");
+    if (action === "cool" && atFloor) return clear("floor", "off");
+    if (running && now - memory.since >= MAX_RUN) return clear("max_run", "off");
+    if (!complete) return clear("invalid_room_temperature");
+    const priority = rooms[0];
+    if (typeof priority.sleeping !== "boolean") return clear("unknown_sleep");
+    const band = comfortBand(priority, unit);
+    if (band === null) return clear("invalid_comfort_band");
+    const [low, high] = band;
+    const heatTo = value(cfg.heat_to), coolTo = value(cfg.cool_to);
+    if (heatTo === null || coolTo === null
+        || !(floor <= coolTo && coolTo < low && low < high && high < heatTo && heatTo <= ceiling)) {
+      return clear("invalid_force_targets");
+    }
+    const temp = value(priority.temperature);
+    if (running) {
+      if (atFloor || atCeiling) memory.want_limit = true;
+      let satisfied;
+      if (memory.want_limit) {
+        const margin = MARGIN[unit];
+        satisfied = action === "heat" ? coldest >= floor + margin && temp >= low
+                                      : hottest <= ceiling - margin && temp <= high;
+      } else {
+        satisfied = action === "heat" ? temp > high : temp < low;
+      }
+      if (satisfied) return clear("satisfied", "off");
+      return ["running", null];
+    }
+    let want;
+    if (atFloor || atCeiling) want = atFloor ? "heat" : "cool";
+    else if (temp < low || temp > high) {
+      want = temp < low ? "heat" : "cool";
+      // A small overshoot after a stop is no reason to run the opposite equipment.
+      const last = memory.last_direction ?? null;
+      if (action === "off" && last !== null && last !== want) {
+        const margin = MARGIN[unit];
+        if ((want === "heat" && temp > low - margin) || (want === "cool" && temp < high + margin)) return clear("coasting");
+      }
+    } else return clear("in_band");
+    if (memory.want !== want || memory.want_since > now) {
+      memory.want = want;
+      memory.want_since = now;
+    }
+    memory.want_limit = atFloor || atCeiling;
+    if (now - memory.want_since < CONFIRM) return ["confirming", null];
+    let lastEnd = memory.last_end ?? null;
+    if (action === "off") lastEnd = lastEnd !== null ? Math.max(memory.since, lastEnd) : memory.since;
+    if (lastEnd !== null && now - lastEnd < REST) return ["resting", null];
+    if ((memory.starts || []).filter((t) => t > now - 86400).length >= STARTS) {
+      return ["start_cap", action === "off" ? "release" : null];
+    }
+    if (mode !== "off" && mode !== want) return ["reversal", "off"];
+    return [want, want];
+  }
+
+  // ---------------------------------------------------------------------------
+  // The made-up house: four rooms, one thermostat in the hall, one night.
+  // ---------------------------------------------------------------------------
+  const START = 18 * 60, SPAN = 16 * 60, BASE = 1_800_000_000;
+  const GRID = ["°F", 60, 90], STEP = 1;
+  const ROOMS = [
+    { id: "bedroom", name: "Bedroom", asleep: [[21 * 60 + 15, 6 * 60 + 45]], used: [[20 * 60 + 30, 21 * 60 + 15], [6 * 60 + 45, 7 * 60 + 30]] },
+    { id: "study", name: "Study", asleep: [], used: [[18 * 60, 22 * 60 + 30]] },
+    { id: "guest", name: "Guest room", asleep: [], used: [] },
+    { id: "den", name: "Den", asleep: [], used: [[18 * 60, 21 * 60]] },
+  ];
+  const BANDS = { low: 68, high: 74, sleep_low: 66, sleep_high: 72 };
+  const WEATHER = {
+    cold: {
+      outdoor: [[0, 34], [300, 30], [660, 24], [840, 26], [960, 31]],
+      rooms: [{ start: 67, loss: 0.0021, share: 1 }, { start: 69.2, loss: 0.0014, share: 0.8 },
+              { start: 64.8, loss: 0.0016, share: 0.75 }, { start: 69.6, loss: 0.0015, share: 0.8 }],
+      gain: 0.16, mode: "heat", setpoint: 68, hand: { mode: "heat", target: 72 },
+    },
+    warm: {
+      outdoor: [[0, 88], [300, 82], [660, 75], [840, 78], [960, 84]],
+      rooms: [{ start: 75.8, loss: 0.0021, share: 1 }, { start: 74.6, loss: 0.0014, share: 0.8 },
+              { start: 78.6, loss: 0.0016, share: 0.75 }, { start: 74.8, loss: 0.0015, share: 0.8 }],
+      gain: 0.16, mode: "cool", setpoint: 75, hand: { mode: "cool", target: 72 },
+    },
+  };
+  const within = (ranges, minute) => ranges.some(([a, b]) => (a <= b ? a <= minute && minute < b : minute >= a || minute < b));
+  const doing = (room, minute) => (within(room.asleep, minute) ? "asleep" : within(room.used, minute) ? "in use" : "empty");
+  const outdoorAt = (points, i) => {
+    for (let k = 1; k < points.length; k++) {
+      const [x0, y0] = points[k - 1], [x1, y1] = points[k];
+      if (i <= x1) return y0 + ((i - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return points[points.length - 1][1];
+  };
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const clock = (minuteOfDay) => {
+    const m = ((minuteOfDay % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+  const minuteOf = (text) => Math.round(clockSeconds(text) / 60);
+  const step = (minute) => (minute - START + 1440) % 1440;
+
+  // The zone form's own checks, in its order, with its own messages.
+  function validate(s) {
+    if (!s.members.length) return "Choose one or more distinct rooms with temperature sensors.";
+    if (!s.members.includes(s.priority)) return "Choose a priority room from the rooms you checked.";
+    const numbers = [s.floor, s.ceiling, s.heat_to, s.cool_to];
+    if (numbers.some((n) => n === null || n < 50 || n > 89.6)) return "The form only takes 50 to 89.6 °F for limits and targets.";
+    if (s.hold === null || s.hold < 0 || s.hold > 1440 || !Number.isInteger(s.hold)) return "The form only takes whole minutes from 0 to 1440 for the hold.";
+    if (s.window === "scheduled" && s.start === s.end) return "Choose different start and end times for the schedule.";
+    if (!(s.floor < s.ceiling)) return "Each upper limit must be greater than its lower limit.";
+    if (s.strategy === "forced" && !(s.floor <= s.cool_to && s.cool_to < s.heat_to && s.heat_to <= s.ceiling)) {
+      return "Keep both forced targets inside the room limits, with cooling below heating.";
+    }
+    if (s.strategy === "forced" && !(GRID[1] <= s.cool_to && s.heat_to <= GRID[2])) {
+      return "The thermostat must report a temperature range that includes both forced targets.";
+    }
+    if (s.setpoint === null || s.setpoint < GRID[1] || s.setpoint > GRID[2]) return "This thermostat takes 60 to 90 °F.";
+    return null;
+  }
+
+  // Reasons the zone treats as unusable input: it starts nothing and hands back what it owns.
+  const INVALID = new Set(["invalid_room_temperature", "invalid_comfort_band", "unknown_sleep", "unknown_presence",
+                           "invalid_limits", "invalid_force_targets", "unrestorable_mode", "invalid_thermostat",
+                           "unsupported_target", "unit_mismatch"]);
+
+  // One night, minute by minute: the made-up house, then the zone the way hvac_zone.py runs it.
+  function simulate(s) {
+    const weather = WEATHER[s.weather];
+    const unit = "°F";
+    const cfg = { strategy: s.strategy, window: s.window, start: s.start + ":00", end: s.end + ":00", unit,
+                  floor: s.floor, ceiling: s.ceiling, heat_to: s.heat_to, cool_to: s.cool_to };
+    const temps = weather.rooms.map((r) => r.start);
+    const th = { mode: s.mode, target: s.setpoint, running: false };
+    const memory = { starts: [] };
+    const preview = {};
+    let snapshot = null, hold = null, lastWrite = -Infinity, writes = [], sent = 0;
+    const handAt = s.hand ? step(minuteOf(s.handAt)) : -1;
+    const resumeAt = s.resume ? step(minuteOf(s.resumeAt)) : -1;
+    const frames = [], log = [];
+    let previous = "", proposed = -Infinity;
+
+    const resetWant = () => {
+      delete memory.want; delete memory.want_since; delete memory.want_limit;
+      for (const key of Object.keys(preview)) delete preview[key];
+    };
+    const forget = () => {
+      resetWant();
+      snapshot = null;
+      delete memory.action; delete memory.last_direction;
+    };
+    const command = (call) => {
+      if (call.service === "climate.set_hvac_mode") th.mode = call.hvac_mode;
+      else th.target = call.temperature;
+      sent += 1;
+      return call;
+    };
+    // Hand back: the mode found at takeover first, then its setpoint, inside the limits.
+    const release = (now) => {
+      if (!snapshot) return [];
+      const done = [];
+      if (snapshot.mode !== th.mode) done.push(command({ service: "climate.set_hvac_mode", hvac_mode: snapshot.mode }));
+      if (snapshot.mode !== "off") {
+        const target = setpoint(snapshot.target, Math.max(GRID[1], s.floor), Math.min(GRID[2], s.ceiling), GRID[1], STEP);
+        if (target !== null && target !== th.target) done.push(command({ service: "climate.set_temperature", temperature: target }));
+      }
+      forget();
+      memory.last_end = now;
+      return done;
+    };
+    const forceSetpoint = (mode, priority) => {
+      const target = forceTarget(cfg, mode, GRID, STEP);
+      const [low, high] = priority.sleeping ? [priority.sleep_low, priority.sleep_high] : [priority.low, priority.high];
+      if (target === null || (mode === "heat" && target <= high) || (mode === "cool" && target >= low)) return null;
+      return target;
+    };
+
+    for (let i = 0; i <= SPAN; i++) {
+      const minute = (START + i) % 1440;
+      const now = BASE + i * 60;
+      if (i > 0) {
+        const outside = outdoorAt(weather.outdoor, i);
+        weather.rooms.forEach((room, k) => {
+          const push = th.running ? (th.mode === "heat" ? weather.gain : -weather.gain) * room.share : 0;
+          temps[k] += room.loss * (outside - temps[k]) + push;
+        });
+      }
+      const readings = temps.map(r1);
+      const hall = r1(readings.reduce((a, b) => a + b, 0) / readings.length);
+      if (th.mode === "heat") th.running = th.running ? hall < th.target + 0.5 : hall < th.target - 0.5;
+      else if (th.mode === "cool") th.running = th.running ? hall > th.target - 0.5 : hall > th.target + 0.5;
+      else th.running = false;
+      const states = ROOMS.map((room) => doing(room, minute));
+      const marks = [];
+
+      if (i === handAt) {
+        th.mode = weather.hand.mode; th.target = weather.hand.target;
+        forget();
+        hold = { source: "thermostat_changed", until: s.hold > 0 ? now + s.hold * 60 : null };
+        marks.push({ kind: "hand", text: `Changed by hand to ${th.mode} at ${th.target} °F. The zone is held${hold.until ? ` until ${clock(minute + s.hold)}` : " until Resume automation is pressed"}.` });
+      }
+      if (i === resumeAt && hold) {
+        hold = null;
+        marks.push({ kind: "note", text: "Resume automation pressed. The hold ends." });
+      }
+      if (hold && hold.until !== null && now >= hold.until) {
+        hold = null;
+        marks.push({ kind: "note", text: "The hold ends." });
+      }
+
+      const inside = inWindow(cfg, minute * 60);
+      const ordered = [s.priority, ...s.members.filter((id) => id !== s.priority)];
+      const demand = ordered.map((id) => {
+        const k = ROOMS.findIndex((room) => room.id === id);
+        const lead = id === s.priority && inside;
+        return { area: ROOMS[k].name, temperature: readings[k], ...BANDS,
+                 occupied: lead || states[k] === "in use", sleeping: states[k] === "asleep",
+                 requesting: inside ? id === s.priority : states[k] !== "empty" };
+      });
+
+      let decision = null, wrote = [];
+      if (hold) {
+        decision = { state: "held", reason: "manual_override", attrs: { source: hold.source, until: hold.until } };
+      } else if (s.strategy === "forced") {
+        if (!inside) {
+          resetWant();
+          wrote = release(now);
+          decision = { state: "idle", reason: "outside_window", attrs: {} };
+        } else {
+          const mem = s.control ? memory : preview;
+          mem.mode = th.mode;
+          const [reason, intent] = planForce(cfg, demand, mem, now);
+          if (INVALID.has(reason)) {
+            resetWant();
+            wrote = release(now);
+            decision = { state: "blocked", reason, attrs: {} };
+          } else if (!intent) {
+            decision = { state: mem.want ? "waiting" : "idle", reason, attrs: { action: mem.action ?? null, want: mem.want ?? null } };
+          } else if (intent === "release") {
+            wrote = release(now);
+            decision = { state: "blocked", reason, attrs: {} };
+          } else {
+            const calls = th.mode === intent ? [] : [{ service: "climate.set_hvac_mode", hvac_mode: intent }];
+            const target = intent === "off" ? null : forceSetpoint(intent, demand[0]);
+            if (intent !== "off" && target === null) {
+              decision = { state: "blocked", reason: "invalid_force_targets", attrs: {} };
+            } else {
+              if (target !== null) calls.push({ service: "climate.set_temperature", temperature: target });
+              if (!s.control) {
+                decision = { state: "would_" + intent, reason, attrs: { calls } };
+              } else {
+                if (!snapshot) snapshot = { mode: th.mode, target: th.target };
+                if (th.mode !== intent) wrote.push(command(calls[0]));
+                if (intent === "off") {
+                  memory.last_end = now;
+                } else {
+                  if (th.target !== target) wrote.push(command({ service: "climate.set_temperature", temperature: target }));
+                  memory.starts = [...memory.starts.filter((t) => now - t < 86400), now];
+                  memory.last_direction = intent;
+                }
+                Object.assign(memory, { action: intent, since: now });
+                delete memory.want; delete memory.want_since;
+                decision = { state: "sent", reason, attrs: { calls } };
+              }
+            }
+          }
+        }
+      } else if (th.mode !== "heat" && th.mode !== "cool") {
+        // The controller refuses a gentle zone's thermostat in any other mode before planning.
+        if (snapshot) wrote = release(now);
+        decision = { state: "blocked", reason: "thermostat_unavailable_or_unsupported", attrs: {} };
+      } else {
+        const base = snapshot ? snapshot.target : th.target;
+        const state = { domain: "climate", entity_id: "climate.hall", state: th.mode,
+                        attributes: { supported_features: 385, temperature: th.mode === "off" ? null : th.target,
+                                      current_temperature: hall, min_temp: GRID[1], max_temp: GRID[2], target_temp_step: STEP } };
+        const [reason, plan] = planClimate(state, demand, base, unit, { native_grid: GRID, limits: [s.floor, s.ceiling] });
+        if (!plan) {
+          if (snapshot && reason !== "steady") wrote = release(now);
+          decision = { state: INVALID.has(reason) ? "blocked" : "idle", reason, attrs: { baseline: base } };
+        } else if (plan.data.temperature === th.target) {
+          decision = { state: "idle", reason: "steady", attrs: { baseline: base } };
+        } else {
+          const target = plan.data.temperature;
+          const recent = writes.filter((t) => now - t < 86400);
+          const waiting = now - lastWrite < 900 || recent.length >= 24;
+          const attrs = { baseline: base, parameters: { temperature: target } };
+          if (waiting || !s.control) {
+            decision = { state: waiting ? "waiting" : "would_set_temperature", reason, attrs };
+          } else {
+            if (!snapshot) snapshot = { mode: th.mode, target: th.target };
+            lastWrite = now;
+            writes = [...recent, now];
+            wrote = [command({ service: "climate.set_temperature", temperature: target })];
+            decision = { state: "sent", reason, attrs };
+          }
+        }
+      }
+      if (wrote.length) th.running = th.mode === "heat" ? hall < th.target - 0.5 : th.mode === "cool" ? hall > th.target + 0.5 : false;
+
+      // Say which room drove a start, the way a person reading the decision would work it out.
+      const cause = (reason) => {
+        if (reason !== "heat" && reason !== "cool") return "";
+        const coldest = demand.reduce((a, d) => (d.temperature < a.temperature ? d : a));
+        const hottest = demand.reduce((a, d) => (d.temperature > a.temperature ? d : a));
+        if (coldest.temperature <= s.floor) return `: ${coldest.area} is at the minimum`;
+        if (hottest.temperature >= s.ceiling) return `: ${hottest.area} is at the maximum`;
+        let room = null, need = 0;
+        for (const d of demand.filter((item) => item.requesting)) {
+          const band = comfortBand(d, unit);
+          const gap = band ? (reason === "heat" ? band[0] - d.temperature : d.temperature - band[1]) : 0;
+          if (gap > need) { need = gap; room = d; }
+        }
+        return room ? `: ${room.area} is ${reason === "heat" ? "below" : "above"} its own limits` : "";
+      };
+      if (i === 0 || (inside !== frames[i - 1].inside && s.window !== "all_day")) {
+        marks.push({ kind: "note", text: inside ? "The priority window opens." : "Outside the priority window." });
+      }
+      if (wrote.length) {
+        const handback = decision.state !== "sent";
+        marks.push({ kind: "sent", text: `${handback ? "Handed back" : "Sent"}: ${wrote.map(describe).join(", then ")}. Reason ${decision.reason}${cause(decision.reason)}.` });
+      }
+      // A proposal that only drifts with the readings is logged at most every 15 minutes.
+      const proposal = decision.attrs.calls || (decision.attrs.parameters ? [{ service: "climate.set_temperature", temperature: decision.attrs.parameters.temperature }] : []);
+      const signature = decision.state + JSON.stringify(proposal);
+      const fresh = decision.state !== (frames[i - 1] || {}).decision?.state;
+      if (!wrote.length && proposal.length && decision.state !== "sent" && signature !== previous && (fresh || i - proposed >= 15)) {
+        marks.push({ kind: "note", text: `${decision.state === "waiting" ? "Waiting to send" : "Would send"}: ${proposal.map(describe).join(", then ")}. Reason ${decision.reason}${cause(decision.reason)}.` });
+        proposed = i;
+        previous = signature;
+      }
+      for (const mark of marks) log.push({ i, minute, ...mark });
+      frames.push({ i, minute, temps: readings, hall, states, inside, decision, wrote, proposal, sent,
+                    th: { mode: th.mode, target: th.mode === "off" ? null : th.target, running: th.running },
+                    band: comfortBand(demand[0], unit) });
+    }
+    return { frames, log };
+  }
+
+  const describe = (call) => call.service === "climate.set_hvac_mode"
+    ? `set_hvac_mode ${call.hvac_mode}` : `set_temperature ${call.temperature} °F`;
+
+  window.ZonePreview = { value, convert, setpoint, comfortBand, zoneLimits, zoneExtremes, planClimate, inWindow,
+                         forceTarget, planForce, simulate, validate, WEATHER, ROOMS };
+
+  // ---------------------------------------------------------------------------
+  // The bench: controls, time clock, chart and readouts.
+  // ---------------------------------------------------------------------------
+  const bench = document.querySelector("[data-zone-bench]");
+  if (!bench) return;
+  const $ = (selector) => bench.querySelector(selector);
+  const NS = "http://www.w3.org/2000/svg";
+  const INK = "#222524", SOFT = "#4a504d", HAIR = "#b4b9b3", RED = "#a3241a", AMBER = "#ffb46b", PALE = "#ffdabb", DEEP = "#e1e3dc";
+  const DASH = ["", "7 4", "2 4", "10 4 2 4"];
+
+  const FORCED_STEPS = [
+    ["manual_override", "A change made by anyone else holds the zone. Write nothing."],
+    ["outside_window", "Outside the priority window, hand the thermostat back."],
+    ["conflicting_limits", "A room at the minimum and another at the maximum: stop and wait."],
+    ["ceiling floor", "Heating with a room at the maximum, or cooling with one at the minimum: stop now."],
+    ["max_run", "Two hours of continuous heating or cooling: stop."],
+    ["invalid_room_temperature unknown_sleep invalid_comfort_band invalid_force_targets invalid_limits unrestorable_mode", "A reading, a limit or the mode is unusable: start nothing, hand back."],
+    ["running satisfied", "Running: stop once the job is done."],
+    ["in_band", "Want heat or cool for a room at a limit, else for the priority room outside its own limits. No want, nothing to do."],
+    ["coasting", "After a stop, the opposite direction waits until the priority room is 1 °F past its other limit."],
+    ["confirming", "Wait until the want has held for 3 minutes."],
+    ["resting", "Wait 10 minutes after the last stop."],
+    ["start_cap", "After 24 starts in a day, start nothing more."],
+    ["reversal", "Thermostat in the opposite mode: switch it off first."],
+    ["heat cool", "Start: set the mode, then the target."],
+  ];
+  const GENTLE_STEPS = [
+    ["manual_override", "A change made by anyone else holds the zone. Write nothing."],
+    ["thermostat_unavailable_or_unsupported unsupported_mode unsupported_target invalid_thermostat thermostat_unavailable unit_mismatch", "The thermostat must be in heat or cool with one target."],
+    ["invalid_limits invalid_room_temperature conflicting_limits", "Read every room against the minimum and maximum."],
+    ["unknown_presence invalid_comfort_band conflicting_demand heat cool baseline", "Ask for the largest change needed, capped by every room's headroom. Inside the window only the priority room asks."],
+    ["mode_mismatch", "Never change the mode, and never switch off."],
+    ["outside_zone_limits no_safe_target steady", "Stay within 3 °F of your setting and between the minimum and maximum."],
+    ["waiting", "Write at most once every 15 minutes, 24 times a day."],
+  ];
+
+  const controls = {
+    members: [...bench.querySelectorAll("[data-member]")],
+    first: [...bench.querySelectorAll("input[name=zp-first]")],
+    window: [...bench.querySelectorAll("input[name=zp-window]")],
+    strategy: [...bench.querySelectorAll("input[name=zp-strategy]")],
+    weather: [...bench.querySelectorAll("input[name=zp-weather]")],
+  };
+  const read = () => {
+    const number = (id) => value(document.getElementById(id).value);
+    return {
+      members: controls.members.filter((box) => box.checked).map((box) => box.dataset.member),
+      priority: controls.first.find((radio) => radio.checked).value,
+      window: controls.window.find((radio) => radio.checked).value,
+      start: document.getElementById("zp-start").value || "21:00",
+      end: document.getElementById("zp-end").value || "08:00",
+      strategy: controls.strategy.find((radio) => radio.checked).value,
+      floor: number("zp-floor"), ceiling: number("zp-ceiling"),
+      heat_to: number("zp-heat"), cool_to: number("zp-cool"), hold: number("zp-hold"),
+      weather: controls.weather.find((radio) => radio.checked).value,
+      mode: document.getElementById("zp-mode").value, setpoint: number("zp-set"),
+      hand: document.getElementById("zp-hand").checked, handAt: document.getElementById("zp-hand-at").value || "02:00",
+      resume: document.getElementById("zp-resume").checked, resumeAt: document.getElementById("zp-resume-at").value || "02:30",
+      control: $("[data-control]").checked,
+    };
+  };
+
+  let settings = read(), run = null, cursor = 0, playing = null;
+  const scrub = $("[data-scrub]");
+  const chartBox = $("[data-chart]");
+
+  const el = (name, attrs = {}, text) => {
+    const node = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const polar = (cx, cy, r, minuteOfDay) => {
+    const a = (minuteOfDay / 1440) * 2 * Math.PI - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+
+  function drawDial() {
+    const svg = $("[data-dial]");
+    svg.replaceChildren();
+    const c = 110;
+    svg.append(el("circle", { cx: c, cy: c, r: 96, fill: "#ecede8", stroke: INK, "stroke-width": 2 }));
+    if (settings.window === "all_day") {
+      svg.append(el("circle", { cx: c, cy: c, r: 88, fill: "none", stroke: AMBER, "stroke-width": 10 }));
+    } else {
+      const a = minuteOf(settings.start), b = minuteOf(settings.end);
+      const span = (b - a + 1440) % 1440;
+      const [x0, y0] = polar(c, c, 88, a), [x1, y1] = polar(c, c, 88, b);
+      svg.append(el("path", { d: `M${x0} ${y0}A88 88 0 ${span > 720 ? 1 : 0} 1 ${x1} ${y1}`, fill: "none", stroke: AMBER, "stroke-width": 10 }));
+      for (const [m, label] of [[a, "on"], [b, "off"]]) {
+        const [tx, ty] = polar(c, c, 104, m), [bx, by] = polar(c, c, 92, m);
+        svg.append(el("line", { x1: tx, y1: ty, x2: bx, y2: by, stroke: INK, "stroke-width": 3 }));
+        const [lx, ly] = polar(c, c, 72, m);
+        svg.append(el("text", { x: lx, y: ly + 4, "text-anchor": "middle", class: "dial-trip" }, label));
+      }
+    }
+    for (let h = 0; h < 24; h++) {
+      const [x0, y0] = polar(c, c, h % 3 ? 90 : 84, h * 60), [x1, y1] = polar(c, c, 96, h * 60);
+      svg.append(el("line", { x1: x0, y1: y0, x2: x1, y2: y1, stroke: INK, "stroke-width": h % 3 ? 1 : 2 }));
+      if (h % 3 === 0) {
+        const [tx, ty] = polar(c, c, 58, h * 60);
+        svg.append(el("text", { x: tx, y: ty + 4, "text-anchor": "middle", class: "dial-hour" }, String(h).padStart(2, "0")));
+      }
+    }
+    svg.append(el("line", { x1: c, y1: c, x2: c, y2: c - 80, stroke: INK, "stroke-width": 3, "stroke-linecap": "round", "data-hand": "" }));
+    svg.append(el("circle", { cx: c, cy: c, r: 5, fill: INK }));
+  }
+
+  function drawChart() {
+    chartBox.replaceChildren();
+    if (!run) return;
+    const width = Math.max(300, Math.round(chartBox.getBoundingClientRect().width));
+    const narrow = width < 560;
+    const top = 12, left = narrow ? 30 : 38, right = 10, plotH = narrow ? 210 : 250, strip = 30, bottom = 22;
+    const height = top + plotH + 10 + strip + bottom;
+    const temps = run.frames.flatMap((f) => f.temps);
+    const lo = Math.floor(Math.min(...temps, settings.floor) - 3);
+    const hi = Math.ceil(Math.max(...temps, settings.ceiling) + 2);
+    const x = (i) => left + (i / SPAN) * (width - left - right);
+    const y = (t) => top + ((hi - t) / (hi - lo)) * plotH;
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
+                            "aria-label": "Chart of room temperatures and the thermostat through the night. The night log below describes the same events." });
+    const defs = el("defs");
+    const hatch = el("pattern", { id: "zp-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+    hatch.append(el("path", { d: "M0 0V6", stroke: "#6e736f", "stroke-width": 1.2 }));
+    defs.append(hatch);
+    svg.append(defs);
+    svg.append(el("rect", { x: 0, y: 0, width, height, fill: "#ecede8" }));
+    // Window shading.
+    let from = null;
+    run.frames.forEach((f, i) => {
+      if (f.inside && from === null) from = i;
+      if ((!f.inside || i === SPAN) && from !== null) {
+        const to = f.inside ? i : i - 1;
+        svg.append(el("rect", { x: x(from), y: top, width: Math.max(1, x(to) - x(from)), height: plotH, fill: DEEP }));
+        from = null;
+      }
+    });
+    // Beyond the limits.
+    svg.append(el("rect", { x: left, y: top, width: width - left - right, height: Math.max(0, y(settings.ceiling) - top), fill: "url(#zp-hatch)", opacity: 0.55 }));
+    svg.append(el("rect", { x: left, y: y(settings.floor), width: width - left - right, height: Math.max(0, top + plotH - y(settings.floor)), fill: "url(#zp-hatch)", opacity: 0.55 }));
+    // The priority room's own limits.
+    const upper = [], lower = [];
+    run.frames.forEach((f, i) => { if (f.band) { upper.push(`${x(i)},${y(f.band[1])}`); lower.unshift(`${x(i)},${y(f.band[0])}`); } });
+    if (upper.length) svg.append(el("polygon", { points: upper.concat(lower).join(" "), fill: PALE, opacity: 0.85 }));
+    // Grid and axes.
+    for (let t = Math.ceil(lo / 2) * 2; t <= hi; t += 2) {
+      svg.append(el("line", { x1: left, x2: width - right, y1: y(t), y2: y(t), stroke: HAIR, "stroke-width": t % 4 ? 0.5 : 1 }));
+      if (t % 4 === 0) svg.append(el("text", { x: left - 5, y: y(t) + 4, "text-anchor": "end", class: "axis" }, String(t)));
+    }
+    for (let h = 0; h <= 16; h++) {
+      const i = h * 60;
+      svg.append(el("line", { x1: x(i), x2: x(i), y1: top, y2: top + plotH, stroke: HAIR, "stroke-width": 0.5 }));
+      if (h % (narrow ? 4 : 2) === 0) {
+        const anchor = h === 0 ? "start" : h === 16 ? "end" : "middle";
+        svg.append(el("text", { x: x(i), y: height - 6, "text-anchor": anchor, class: "axis" }, clock(START + i)));
+      }
+    }
+    for (const [t, label] of [[settings.ceiling, "maximum"], [settings.floor, "minimum"]]) {
+      svg.append(el("line", { x1: left, x2: width - right, y1: y(t), y2: y(t), stroke: INK, "stroke-width": 1.5 }));
+      svg.append(el("text", { x: left + 6, y: y(t) + (label === "maximum" ? -5 : 13), class: "axis strong" }, `${label} ${t}`));
+    }
+    // Room lines.
+    ROOMS.forEach((room, k) => {
+      const member = settings.members.includes(room.id);
+      const first = room.id === settings.priority;
+      const points = run.frames.map((f, i) => `${x(i).toFixed(1)},${y(f.temps[k]).toFixed(1)}`).join(" ");
+      svg.append(el("polyline", { points, fill: "none", stroke: member ? INK : "#8d928e", "stroke-width": first ? 3 : 1.5,
+                                   "stroke-dasharray": member ? DASH[k] : "3 3", "stroke-linejoin": "round" }));
+    });
+    // Thermostat strip.
+    const sy = top + plotH + 10;
+    svg.append(el("rect", { x: left, y: sy, width: width - left - right, height: strip, fill: "none", stroke: INK, "stroke-width": 1 }));
+    let segment = null;
+    const flush = (end) => {
+      if (!segment) return;
+      const fill = segment.mode === "heat" ? AMBER : segment.mode === "cool" ? "url(#zp-hatch)" : "none";
+      if (fill !== "none") svg.append(el("rect", { x: x(segment.start), y: sy, width: Math.max(1, x(end) - x(segment.start)), height: strip, fill }));
+      segment = null;
+    };
+    run.frames.forEach((f, i) => {
+      if (!segment || segment.mode !== f.th.mode) { flush(i); segment = { mode: f.th.mode, start: i }; }
+    });
+    flush(SPAN);
+    run.frames.forEach((f, i) => {
+      if (f.th.running) svg.append(el("rect", { x: x(i), y: sy + strip - 7, width: Math.max(1, x(i + 1) - x(i)) + 0.3, height: 4, fill: INK }));
+    });
+    let heldFrom = null;
+    run.frames.forEach((f, i) => {
+      const held = f.decision.state === "held";
+      if (held && heldFrom === null) heldFrom = i;
+      if ((!held || i === SPAN) && heldFrom !== null) {
+        svg.append(el("rect", { x: x(heldFrom), y: sy - 3, width: Math.max(2, x(held ? i : i - 1) - x(heldFrom)), height: strip + 6, fill: "none", stroke: RED, "stroke-width": 2 }));
+        heldFrom = null;
+      }
+    });
+    run.frames.forEach((f, i) => {
+      const previous = run.frames[i - 1];
+      const fresh = f.proposal.length && f.decision.state !== "sent" && !(previous && previous.decision.state === f.decision.state);
+      if (!f.wrote.length && !fresh) return;
+      const cx = x(i);
+      svg.append(el("path", { d: `M${cx - 5} ${sy - 9}L${cx + 5} ${sy - 9}L${cx} ${sy - 1}Z`, fill: f.wrote.length ? INK : "#ecede8", stroke: INK, "stroke-width": 1.2 }));
+    });
+    const handFrame = run.log.find((entry) => entry.kind === "hand");
+    if (handFrame) {
+      svg.append(el("line", { x1: x(handFrame.i), x2: x(handFrame.i), y1: top, y2: sy + strip, stroke: RED, "stroke-width": 2 }));
+      svg.append(el("text", { x: x(handFrame.i) + 5, y: top + 14, class: "axis hand" }, "by hand"));
+    }
+    svg.append(el("line", { x1: 0, x2: 0, y1: top - 4, y2: sy + strip + 4, stroke: INK, "stroke-width": 2, "data-cursor": "" }));
+    chartBox.append(svg);
+    chartBox.geometry = { x, width, left, right };
+  }
+
+  function drawLegend() {
+    const table = $("[data-legend]");
+    table.replaceChildren();
+    const head = table.createTHead().insertRow();
+    for (const label of ["Line", "Room", "Doing", "Reads"]) {
+      const th = document.createElement("th");
+      th.scope = "col"; th.textContent = label; head.append(th);
+    }
+    const body = table.createTBody();
+    ROOMS.forEach((room, k) => {
+      const row = body.insertRow();
+      const member = settings.members.includes(room.id);
+      const swatch = row.insertCell();
+      const svg = el("svg", { viewBox: "0 0 44 10", width: 44, height: 10, "aria-hidden": "true" });
+      svg.append(el("line", { x1: 0, x2: 44, y1: 5, y2: 5, stroke: member ? INK : "#8d928e",
+                               "stroke-width": room.id === settings.priority ? 3 : 1.5, "stroke-dasharray": member ? DASH[k] : "3 3" }));
+      swatch.append(svg);
+      const name = document.createElement("th");
+      name.scope = "row";
+      name.textContent = room.name + (room.id === settings.priority ? " (priority)" : "") + (member ? "" : " (not in zone)");
+      row.append(name);
+      row.insertCell().dataset.doing = k;
+      row.insertCell().dataset.reads = k;
+    });
+    const row = body.insertRow();
+    row.insertCell();
+    const name = document.createElement("th");
+    name.scope = "row"; name.textContent = "Thermostat"; row.append(name);
+    row.insertCell().dataset.doing = "thermostat";
+    row.insertCell().dataset.reads = "thermostat";
+  }
+
+  function drawSequence() {
+    const list = $("[data-seq]");
+    list.replaceChildren(...(settings.strategy === "forced" ? FORCED_STEPS : GENTLE_STEPS).map(([codes, text]) => {
+      const li = document.createElement("li");
+      li.dataset.codes = codes; li.textContent = text;
+      return li;
+    }));
+  }
+
+  function drawLog() {
+    const list = $("[data-log]");
+    list.replaceChildren(...run.log.map((entry) => {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "time";
+      button.textContent = clock(entry.minute);
+      button.addEventListener("click", () => show(entry.i));
+      li.append(button, document.createTextNode(" " + entry.text));
+      li.className = entry.kind;
+      li.dataset.i = entry.i;
+      return li;
+    }));
+  }
+
+  // The decision sensor's attributes, in the integration's own shape. Times are shown on the clock.
+  const yaml = (f, control) => {
+    const { state, reason, attrs } = f.decision;
+    const names = [settings.priority, ...settings.members.filter((id) => id !== settings.priority)]
+      .map((id) => ROOMS.find((room) => room.id === id).name);
+    const lines = [`state: ${state}`, `control_enabled: ${control}`, `reason: ${reason}`, "thermostat: climate.hall",
+                   `strategy: ${settings.strategy}`, `rooms: [${names.join(", ")}]`, `priority: ${names[0]}`, `in_window: ${f.inside}`];
+    if (attrs.calls) {
+      lines.push(attrs.calls.length ? "calls:" : "calls: []");
+      for (const call of attrs.calls) {
+        lines.push(call.service === "climate.set_hvac_mode"
+          ? `  - {service: ${call.service}, hvac_mode: ${call.hvac_mode}}`
+          : `  - {service: ${call.service}, temperature: ${call.temperature}}`);
+      }
+    }
+    if ("baseline" in attrs) lines.push(`baseline: ${attrs.baseline}`);
+    if (attrs.parameters) lines.push(`parameters: {temperature: ${attrs.parameters.temperature}}`);
+    if ("action" in attrs) lines.push(`action: ${attrs.action ?? "null"}`, `want: ${attrs.want ?? "null"}`);
+    if ("source" in attrs) {
+      lines.push(`source: ${attrs.source}`, `until: ${attrs.until === null ? "null" : clock(START + (attrs.until - BASE) / 60)}`);
+    }
+    return lines.join("\n");
+  };
+
+  function show(i) {
+    if (!run) return;
+    cursor = Math.max(0, Math.min(SPAN, i));
+    scrub.value = cursor;
+    const f = run.frames[cursor];
+    const time = clock(f.minute);
+    $("[data-clock]").textContent = time;
+    scrub.setAttribute("aria-valuetext", time);
+    $("[data-clock-state]").textContent = f.inside ? "inside the window" : "outside the window";
+    const hand = $("[data-hand]");
+    const [hx, hy] = polar(110, 110, 80, f.minute);
+    hand.setAttribute("x2", hx); hand.setAttribute("y2", hy);
+    const line = chartBox.querySelector("[data-cursor]");
+    if (line) {
+      const px = chartBox.geometry.x(cursor);
+      line.setAttribute("x1", px); line.setAttribute("x2", px);
+    }
+    bench.querySelectorAll("[data-doing]").forEach((cell) => {
+      const k = cell.dataset.doing;
+      cell.textContent = k === "thermostat" ? `${f.th.mode}${f.th.running ? ", running" : ""}` : f.states[k];
+    });
+    bench.querySelectorAll("[data-reads]").forEach((cell) => {
+      const k = cell.dataset.reads;
+      cell.textContent = k === "thermostat"
+        ? `${f.hall.toFixed(1)} °F${f.th.target !== null ? `, set ${f.th.target}` : ""}`
+        : `${f.temps[k].toFixed(1)} °F`;
+    });
+    $("[data-decision]").textContent = yaml(f, settings.control);
+    $("[data-tally]").textContent = `Calls sent: ${f.sent}`;
+    bench.querySelectorAll("[data-seq] li").forEach((li) => {
+      li.classList.toggle("on", li.dataset.codes.split(" ").includes(f.decision.reason));
+    });
+    let latest = null;
+    bench.querySelectorAll("[data-log] li").forEach((li) => {
+      const past = Number(li.dataset.i) <= cursor;
+      li.classList.toggle("future", !past);
+      if (past) latest = li;
+    });
+    bench.querySelectorAll("[data-log] li.now").forEach((li) => li.classList.remove("now"));
+    if (latest) latest.classList.add("now");
+  }
+
+  function refresh() {
+    settings = read();
+    const error = validate(settings);
+    const box = $("[data-error]");
+    box.hidden = !error;
+    box.textContent = error ? `The zone form would refuse this: ${error}` : "";
+    bench.classList.toggle("refused", Boolean(error));
+    $("[data-hand-note]").textContent = `to ${WEATHER[settings.weather].hand.mode} at ${WEATHER[settings.weather].hand.target}`;
+    drawDial();
+    drawSequence();
+    if (!error) {
+      run = simulate(settings);
+      drawChart();
+      drawLegend();
+      drawLog();
+    }
+    show(cursor);
+  }
+
+  const stop = () => {
+    if (playing) cancelAnimationFrame(playing);
+    playing = null;
+    $("[data-play]").textContent = "Play";
+  };
+  $("[data-play]").addEventListener("click", () => {
+    if (playing) { stop(); return; }
+    if (cursor >= SPAN) show(0);
+    $("[data-play]").textContent = "Pause";
+    const tick = () => {
+      if (cursor >= SPAN) { stop(); return; }
+      show(cursor + 2);
+      playing = requestAnimationFrame(tick);
+    };
+    playing = requestAnimationFrame(tick);
+  });
+  scrub.addEventListener("input", () => { stop(); show(Number(scrub.value)); });
+  chartBox.addEventListener("click", (event) => {
+    if (!chartBox.geometry) return;
+    const { width, left, right } = chartBox.geometry;
+    const box = chartBox.getBoundingClientRect();
+    stop();
+    show(Math.round(((event.clientX - box.left - left) / (width - left - right)) * SPAN));
+  });
+  for (const radio of controls.weather) {
+    radio.addEventListener("change", () => {
+      const weather = WEATHER[radio.value];
+      document.getElementById("zp-mode").value = weather.mode;
+      document.getElementById("zp-set").value = weather.setpoint;
+    });
+  }
+  bench.querySelectorAll("input:not([data-scrub]), select").forEach((input) => input.addEventListener("change", refresh));
+  let width = chartBox.getBoundingClientRect().width;
+  addEventListener("resize", () => {
+    const next = chartBox.getBoundingClientRect().width;
+    if (Math.abs(next - width) > 4) { width = next; drawChart(); show(cursor); }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

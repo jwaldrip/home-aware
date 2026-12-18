@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Questions and limits · Home Aware</title>
-<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.1.0.">
+<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.2.0.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ecede8">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Home Aware">
 <meta property="og:title" content="Questions and limits · Home Aware">
-<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.1.0.">
+<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.2.0.">
 <meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -35,9 +35,12 @@
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html" aria-current="page"><span>Questions and limits</span></a>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -56,7 +59,7 @@
   <main id="main">
     <header class="page-head">
       <h1>Questions and limits</h1>
-      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.1.0 does not do.</p>
+      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.2.0 does not do.</p>
     </header>
 
     <section>
@@ -69,7 +72,7 @@
         <dd>On different lights, yes. On the same light, every write from the other controller counts as a manual change and holds Home Aware, so the room stops following the sun.</dd>
 
         <dt>I turned a light off and stayed. Will it come back on?</dt>
-        <dd>No. Only an entry turns lights on, and an entry needs the room to be vacant first. The light stays off until you turn it on, or until the room empties and someone walks back in.</dd>
+        <dd>Periodic adaptation leaves an off light alone. A fresh entry or a separately enabled <a href="nights.html">wake routine</a> can turn it on. A wall press during a wake ramp stops that ramp.</dd>
 
         <dt>Why didn't the lights come on when I walked in?</dt>
         <dd>Read the Lighting decision's <code>reason</code>. The usual ones are <code>daylight</code>, <code>missing_lux</code>, <code>sleep_or_unknown</code>, <code>already_on</code>, <code>power_unavailable</code>, <code>missing_light</code> and <code>group_changed</code>. If the decision did not change at all, the room never counted as vacant: someone moved inside the vacancy delay, or occupancy was unknown.</dd>
@@ -99,10 +102,10 @@
         <dd>A light whose state lists its member entities is followed down to its bulbs, and the bulbs get the commands. Any other light is treated as a single dimmable light.</dd>
 
         <dt>Does it work in Celsius?</dt>
-        <dd>Yes. Comfort limits use your Home Assistant unit. The thermostat offset limit is 3&nbsp;°F, which is 1.67&nbsp;°C.</dd>
+        <dd>Yes. Comfort limits use your Home Assistant unit. The gentle offset limit is 3&nbsp;°F, which is 1.67&nbsp;°C.</dd>
 
         <dt>Why does the Climate decision say waiting?</dt>
-        <dd>A thermostat gets at most one write every 15 minutes and 24 in a day. The proposal stays in the attributes until the next write is allowed.</dd>
+        <dd>Gentle adjustments wait at least 15 minutes between changes, with up to 24 per rolling day. A forced zone waits for confirmed demand and compressor rest. Check the decision reason.</dd>
 
         <dt>Is there a panel or a custom card?</dt>
         <dd>No. A room is a normal config entry with normal entities, edited with Configure. Its entities go in the standard dashboard cards.</dd>
@@ -131,9 +134,9 @@
       <ul class="notes">
         <li>Tested in Home Assistant Core 2026.12.2 with synthetic entities. Nothing has been measured on physical devices: switch latency, bulb response and appliance behavior need a check on your own hardware.</li>
         <li>Writes only to entities you map. It never edits, disables or detects your automations, never changes wall button bindings, and never guesses which equipment is compatible.</li>
-        <li>Turns lights on only at an entry, and only dimmable bulbs. On/off relays can be protected, not controlled.</li>
+        <li>Lights can turn on at entry or during a scheduled wake. On/off relays can be protected, not controlled.</li>
         <li>Without an illuminance sensor, every entry counts as dark.</li>
-        <li>Thermostats: heat or cool mode with a single setpoint only. No HVAC mode, fan mode or heat and cool range changes; at most 3&nbsp;°F (1.67&nbsp;°C) from your setting; at most one write every 15 minutes and 24 a day.</li>
+        <li>Only <a href="zones.html#forced">forced HVAC zones</a> can change modes. No strategy selects a fan mode, a preset or a dual temperature range.</li>
         <li>Humidity equipment is adjusted only while it is running, in normal or auto mode. It is never switched on or off.</li>
         <li>Carbon dioxide and VOC readings produce a ventilation advisory, never a command. There is no control of air exchange equipment.</li>
         <li>Blinds move only in daytime and never while anyone sleeps. Vents open for matching demand and never close automatically.</li>
@@ -145,7 +148,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

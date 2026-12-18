@@ -17,7 +17,8 @@ class RoomEntity(Entity):
         self._attr_name = name
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, room.entry.entry_id)}, name=f"Home Aware {room.entry.title}",
-            entry_type=DeviceEntryType.SERVICE, suggested_area=room.entry.title,
+            entry_type=DeviceEntryType.SERVICE,
+            suggested_area=room.entry.title if "area_id" in room.entry.data else None,
         )
 
     async def async_added_to_hass(self):

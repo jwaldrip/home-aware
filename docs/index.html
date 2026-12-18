@@ -36,9 +36,12 @@
             <ol class="toc"><li><a href="#observe">Watch it before it acts</a></li><li><a href="#curve">Light that follows the sun</a></li><li><a href="#holds">Manual control wins</a></li><li><a href="#comfort">Comfort inside fixed limits</a></li><li><a href="#install">Install</a></li><li><a href="#limits">Limits</a></li></ol></li>
           <li><a href="setup.html"><span>Setup</span></a></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -59,7 +62,7 @@
         <h1>Home Aware</h1>
         <p class="lede">One Home Assistant entry per room. Walk into a dark room and the lights come on at a level set by the sun. Take over at the switch and Home Aware backs off until the room empties or the hold timer runs out. Every function starts in observation, so you can read what it would do before it does anything.</p>
         <p class="act"><a class="stamp" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&amp;repository=home-aware&amp;category=integration">Add to Home Assistant</a> <a href="setup.html">Read the setup guide</a></p>
-        <p class="small">Version 0.1.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
+        <p class="small">Version 0.2.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
       </div>
       <figure>
         <img src="assets/diagrams/room-plan.svg" width="800" height="580" alt="Plan of a study with eleven numbered items. The keyed notes below describe each one.">
@@ -67,13 +70,13 @@
       </figure>
       <ol class="keyed" aria-label="Keyed notes for the plan">
         <li><span><b>Motion sensor</b> Any presence sensor on means occupied. Vacancy waits 300 seconds after the last one turns off.</span></li>
-        <li><span><b>Door</b> Lights turn on only when the room goes from vacant to occupied. A restart never counts as an entry.</span></li>
+        <li><span><b>Door</b> An opening can start occupancy. A restart never counts as an entry.</span></li>
         <li><span><b>Wall button</b> Stays bound to its lights in their own system. Its event pauses automatic lighting, and Home Aware never forwards the press.</span></li>
         <li><span><b>Ceiling lights</b> Lights and light groups resolve to individual dimmable bulbs, which get one combined command.</span></li>
         <li><span><b>Reading lamp</b> Another dimmable target in the same room.</span></li>
         <li><span><b>Smart plug</b> A protected relay. Home Aware never switches it and sends no lighting command while it is off.</span></li>
         <li><span><b>Illuminance sensor</b> Daylight at or above 50&nbsp;lx, the default, stops the entry turn-on. Without one, every entry counts as dark.</span></li>
-        <li><span><b>Thermostat</b> One heat or cool setpoint, shared with other rooms, kept within 3&nbsp;°F of your own setting.</span></li>
+        <li><span><b>Thermostat</b> Share one thermostat across rooms. <a href="zones.html">Try the zone simulator</a>.</span></li>
         <li><span><b>Ceiling fan</b> Starts at the upper comfort limit, steps up with heat, runs slowest during sleep and turns off when the room empties.</span></li>
         <li><span><b>Blind</b> In daytime, shades a hot room and opens for a cold one. It never moves while anyone sleeps.</span></li>
         <li><span><b>Supply vent</b> A damper that opens for matching heating or cooling demand and never closes on its own.</span></li>
@@ -108,7 +111,7 @@
       <div class="pair">
         <div class="notes">
           <p>When the room goes from vacant to occupied and its lights are off, Home Aware reads the sun's elevation and sends one <code>light.turn_on</code> for every selected bulb. With the sun 6° or more below the horizon the room gets the night values, 25% at 2200&nbsp;K. From 15° up it gets the day values, 100% at 4500&nbsp;K. In between, both rise in a straight line. All four values are settings.</p>
-          <p>While the room stays occupied, Home Aware checks every 5 minutes and nudges lights that are on. It skips a light that changed in the last 15 seconds, runs an effect or shows an explicit color, and any light already within 5% and 200&nbsp;K of the target. Entry is the only time it turns a light on.</p>
+          <p>Every 5 minutes, Home Aware checks occupied rooms and nudges lights already on. It skips recently changed lights, effects and explicit colors. Each room can have its own <a href="nights.html">bedtime and morning light routine</a>.</p>
         </div>
         <div class="dial" data-curve>
           <label for="elevation">Sun elevation</label>
@@ -137,7 +140,7 @@
           <p>The hold lasts until the room is confirmed empty or the hold timer runs out: 60 minutes by default, and a setting of 0 keeps it until vacancy. The Resume automation button clears every hold in the room at once without turning anything on.</p>
         </div>
         <div class="notes">
-          <p class="redline"><strong>A light you turned off stays off while you are in the room.</strong> That holds with or without a hold in place, because only an entry turns lights on.</p>
+          <p class="redline"><strong>Periodic adjustments never relight an off bulb.</strong> Repeated corrections can prompt a lighting suggestion. Your settings stay as you left them.</p>
           <p><a href="how-it-works.html#holds">Holds in detail</a></p>
         </div>
       </div>
@@ -156,7 +159,8 @@
           <caption>Equipment schedule</caption>
           <thead><tr><th scope="col">Equipment</th><th scope="col">Home Aware may</th><th scope="col">Never</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Thermostat</th><td>Set one heat or cool setpoint within 3&nbsp;°F of your own setting, for the occupied or sleeping rooms that share it</td><td class="never">Change the HVAC or fan mode, write two setpoints, or write more than once in 15 minutes or 24 times a day</td></tr>
+            <tr><th scope="row">Gentle thermostat</th><td>Adjust a single setpoint within 3&nbsp;°F of your setting</td><td class="never">Change HVAC mode</td></tr>
+            <tr><th scope="row">Forced zone</th><td>After explicit opt-in, use a priority room to call for heat, cool or off</td><td class="never">Set a dual range or a fan mode</td></tr>
             <tr><th scope="row">Circulation fan</th><td>Run from the upper comfort limit at three speeds, slowest during sleep, and turn off when the room empties</td><td class="never">Use a special preset or start in an empty room</td></tr>
             <tr><th scope="row">Purifier</th><td>Run at the PM2.5 target, faster at 1.5 and 2 times the target, slowest during sleep, and stop at 80% of the target</td><td class="never">Respond to carbon dioxide or VOC readings</td></tr>
             <tr><th scope="row">Humidity equipment</th><td>Move the target humidity of a running humidifier or dehumidifier into your range</td><td class="never">Switch it on or off or change its mode</td></tr>
@@ -175,7 +179,7 @@
       <ol class="steps">
         <li><span>Under Settings › Marketplace, install the repository by its URL, <code>https://github.com/jwaldrip/home-aware</code>, as an integration, or use the <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&amp;repository=home-aware&amp;category=integration">Add to Home Assistant link</a>. Restart Home Assistant when prompted.</span></li>
         <li><span>Under Settings › Devices &amp; services, add the <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=home_aware">Home Aware integration</a> and pick the room's area.</span></li>
-        <li><span>Choose the room's motion or occupancy sensors, then only the lights and equipment you want managed.</span></li>
+        <li><span>Choose motion, occupancy or an activity pulse, then only the lights and equipment you want managed.</span></li>
         <li><span>Leave every control off and read the decision sensors until the proposals look right.</span></li>
         <li><span>Take those lights out of other automatic controllers, then switch Lighting control on.</span></li>
       </ol>
@@ -189,11 +193,11 @@ OK</code></pre>
 
     <section class="detail">
       <h2 id="limits">Limits</h2>
-      <p class="scale">Version 0.1.0</p>
+      <p class="scale">Version 0.2.0</p>
       <ul class="notes">
         <li>Tested in Home Assistant Core with synthetic entities. Nothing has been measured on physical hardware, so check switch latency and appliance response on your own devices.</li>
         <li>Home Aware writes only to entities you map. It never edits, disables or detects your other automations.</li>
-        <li>Thermostats: one setpoint in heat or cool mode, at most 3&nbsp;°F (1.67&nbsp;°C) from your setting, at most once every 15 minutes and 24 times a day.</li>
+        <li>Only forced zones can change thermostat modes. Keep independent safety controls in place. Home Assistant cannot stop equipment during a power or network outage.</li>
         <li>Humidity equipment is adjusted only while it is running. Carbon dioxide and VOC readings produce advisories, never commands.</li>
         <li>Vents open and never close automatically. Blinds never move while anyone sleeps.</li>
         <li>There is no custom panel: a room is a standard config entry with standard entities, edited with Configure.</li>
@@ -204,7 +208,7 @@ OK</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

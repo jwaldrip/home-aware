@@ -6,7 +6,17 @@ from .entity import RoomEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Resume(entry.runtime_data, "resume", "Resume automation")])
+    controller = entry.runtime_data
+    buttons = [Resume(controller, "resume", "Resume automation")]
+    if "area_id" in entry.data and controller.bulbs:
+        buttons.append(Dismiss(controller, "dismiss_suggestions", "Clear lighting suggestions"))
+    async_add_entities(buttons)
+
+
+class Dismiss(RoomEntity, ButtonEntity):
+    async def async_press(self):
+        self.room.corrections.clear()
+        self.room.update()
 
 
 class Resume(RoomEntity, ButtonEntity):

@@ -2,6 +2,7 @@
 
 from homeassistant.components.switch import SwitchEntity
 
+from .const import HVAC_ZONE
 from .entity import RoomEntity
 
 
@@ -12,7 +13,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class Control(RoomEntity, SwitchEntity):
     def __init__(self, room, scope):
-        super().__init__(room, scope + "_control", scope.capitalize() + " control")
+        label = "HVAC zone" if scope == HVAC_ZONE else scope.capitalize()
+        super().__init__(room, scope + "_control", label + " control")
         self.scope = scope
 
     @property

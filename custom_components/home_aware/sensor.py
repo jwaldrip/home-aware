@@ -2,6 +2,7 @@
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 
+from .const import HVAC_ZONE
 from .entity import RoomEntity
 from .measurements import METRICS, convert
 
@@ -9,10 +10,51 @@ from .measurements import METRICS, convert
 async def async_setup_entry(hass, entry, async_add_entities):
     room = entry.runtime_data
     entities = [Decision(room, scope) for scope in room.scopes]
+    if HVAC_ZONE in room.scopes:
+        async_add_entities(entities)
+        return
     entities.extend(Measurement(room, key) for key in room.metrics)
+    if room.wake:
+        entities.append(NextWake(room, "next_wake", "Next wake"))
+    if room.bulbs:
+        entities.append(Suggestions(room, "lighting_suggestion", "Lighting suggestions"))
     if "co2" in room.metrics or "voc" in room.metrics:
         entities.append(Advisory(room, "ventilation", "Ventilation advisory"))
     async_add_entities(entities)
+
+
+class NextWake(RoomEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self):
+        return self.room.wake.next_wake
+
+    @property
+    def extra_state_attributes(self):
+        # Entity readers may not have permission to read every source calendar.
+        # Expose the room alarm and availability, not individual plan times or names.
+        attrs = self.room.wake.attributes
+        statuses = {row["status"] for row in attrs.get("plans", [])}
+        if statuses.intersection(("unavailable", "malformed")):
+            status = "calendar_unavailable"
+        elif "travel_unavailable" in statuses:
+            status = "travel_unavailable"
+        elif "no_events" in statuses and not statuses.intersection(("event", "all_day")):
+            status = "no_events"
+        else:
+            status = "scheduled" if self.native_value else "no_alarm"
+        return {"schedule_status": status, "ramp_start": attrs.get("ramp_start")}
+
+
+class Suggestions(RoomEntity, SensorEntity):
+    @property
+    def native_value(self):
+        return len(self.room.corrections.suggestions)
+
+    @property
+    def extra_state_attributes(self):
+        return {"suggestions": self.room.corrections.suggestions}
 
 
 class Measurement(RoomEntity, SensorEntity):
@@ -51,7 +93,8 @@ class Advisory(RoomEntity, SensorEntity):
 
 class Decision(RoomEntity, SensorEntity):
     def __init__(self, room, scope):
-        super().__init__(room, scope + "_decision", scope.capitalize() + " decision")
+        label = "HVAC zone" if scope == HVAC_ZONE else scope.capitalize()
+        super().__init__(room, scope + "_decision", label + " decision")
         self.scope = scope
 
     @property

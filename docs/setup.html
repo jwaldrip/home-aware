@@ -34,11 +34,14 @@
           <ol>
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html" aria-current="page"><span>Setup</span></a>
-            <ol class="toc"><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#add-a-room">Add a room</a></li><li><a href="#room-form">The room form</a></li><li><a href="#entities">What a room creates</a></li><li><a href="#observe">Watch before you enable</a></li><li><a href="#enable">Turn control on</a></li><li><a href="#change">Change or remove a room</a></li><li><a href="#hardware">Check it on your hardware</a></li></ol></li>
+            <ol class="toc"><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#add-a-room">Add a room</a></li><li><a href="#room-form">The room form</a></li><li><a href="#add-a-zone">Add an HVAC zone</a></li><li><a href="#entities">What a room creates</a></li><li><a href="#observe">Watch before you enable</a></li><li><a href="#enable">Turn control on</a></li><li><a href="#change">Change or remove a room</a></li><li><a href="#hardware">Check it on your hardware</a></li></ol></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
           <li><a href="reference.html"><span>Reference</span></a></li>
           <li><a href="faq.html"><span>Questions and limits</span></a></li>
@@ -47,7 +50,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Version</dt><dd>0.2.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -64,7 +67,7 @@
       <ul class="notes">
         <li>Home Assistant 2026.12.0 or newer. The light curve uses the built-in Sun integration.</li>
         <li>A Home Assistant area for each room. Home Aware keeps one entry per area.</li>
-        <li>At least one motion or occupancy binary sensor in the room.</li>
+        <li>At least one motion or occupancy sensor, or a pulse such as a door opening.</li>
         <li>Dimmable lights for lighting control. On/off relays can be protected, never controlled.</li>
         <li>A room temperature sensor for thermostat, fan, blind or vent control. A purifier needs a PM2.5 sensor and humidity equipment needs a humidity sensor.</li>
       </ul>
@@ -92,13 +95,13 @@
 
     <section>
       <h2 id="room-form">The room form</h2>
-      <p>Only the presence sensors are required. Pick nothing you do not want Home Aware to touch: anything left empty is ignored.</p>
+      <p>Start with presence sensors or an opening or event under Activity and presence. A signal that only extends occupancy cannot start it.</p>
       <div class="schedule-wrap">
         <table>
           <caption>Lighting and timing</caption>
           <thead><tr><th scope="col">Field</th><th scope="col">What it does</th><th scope="col">Default</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Motion and occupancy sensors</th><td>Any one on means occupied. Required.</td><td>none</td></tr>
+            <tr><th scope="row">Motion and occupancy sensors</th><td>Any one on means occupied. Optional with an activity pulse.</td><td>none</td></tr>
             <tr><th scope="row">Sleep signals</th><td>Binary sensors, toggles or switches. Any one on means asleep.</td><td>none</td></tr>
             <tr><th scope="row">Dimmable lights or groups</th><td>Lighting targets. Groups resolve to their member bulbs.</td><td>none</td></tr>
             <tr><th scope="row">Wall button events</th><td>Event entities whose press pauses automatic lighting.</td><td>none</td></tr>
@@ -114,6 +117,30 @@
         </table>
       </div>
       <p>Three collapsed sections hold the comfort controls: temperature, thermostat and circulation; humidity and air quality; blinds and smart vents. <a href="comfort.html">Comfort controls</a> explains each field, and the <a href="reference.html#options">reference</a> lists every range.</p>
+    </section>
+
+    <section>
+      <h2 id="add-a-zone">Add an HVAC zone</h2>
+      <p>Add the rooms first. Then open Settings › Devices &amp; services › Add integration › Home Aware and choose <strong>Add an HVAC zone</strong>. The form refuses a zone until at least one room has a room temperature sensor. <a href="zones.html">HVAC zones</a> explains what each choice does.</p>
+      <div class="schedule-wrap">
+        <table>
+          <caption>The zone form</caption>
+          <thead><tr><th scope="col">Field</th><th scope="col">What it does</th><th scope="col">Default</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">HVAC zone name</th><td>Names the zone and its entities.</td><td></td></tr>
+            <tr><th scope="row">Thermostat</th><td>The one thermostat the zone writes. Fixed after setup.</td><td></td></tr>
+            <tr><th scope="row">Rooms with temperature sensors</th><td>The rooms the thermostat serves. Every room whose form names this thermostat has to be listed.</td><td></td></tr>
+            <tr><th scope="row">Priority room</th><td>One of those rooms, put first during the priority window.</td><td></td></tr>
+            <tr><th scope="row">Priority window</th><td>All day, or a daily schedule.</td><td>All day</td></tr>
+            <tr><th scope="row">Schedule starts, Schedule ends</th><td>Local times for a daily schedule. The end can be the next day.</td><td>21:00, 08:00</td></tr>
+            <tr><th scope="row">Control strategy</th><td>Gentle adjusts the target in the current mode. Forced switches between heating, cooling and off.</td><td>Gentle</td></tr>
+            <tr><th scope="row">Minimum room temperature, Maximum room temperature</th><td>Limits for every room while the zone is in control.</td><td>62, 80&nbsp;°F</td></tr>
+            <tr><th scope="row">Forced heating target, Forced cooling target</th><td>The single setpoints a forced zone sends.</td><td>78, 65&nbsp;°F</td></tr>
+            <tr><th scope="row">Manual hold</th><td>Minutes the zone stands aside after anyone else changes the thermostat. 0 holds until you press Resume automation.</td><td>60</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The zone starts with HVAC zone control off. It only shows what it would send until you switch that on.</p>
     </section>
 
     <section>
@@ -169,7 +196,7 @@ button.study_home_aware_study_resume_automation</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.1.0</span>
+  <span>Home Aware 0.2.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
