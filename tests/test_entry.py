@@ -18,18 +18,35 @@ MODES = {"supported_color_modes": {"color_temp", "xy"}, "min_color_temp_kelvin":
 class TestRoomForm(unittest.TestCase):
     def test_collapsed_sections_are_submittable_without_opening_them(self):
         for unit in ("°C", "°F"):
-            sections = probatio.Schema(optional_sections(unit))
+            sections = probatio.Schema(optional_sections(unit, {}))
             serialized = probatio.to_field_list(sections, custom_serializer=custom_serializer)
             for group in serialized:
                 defaults = group["default"]
                 for field in group["schema"]:
                     if field["required"]:
                         self.assertIn(field["name"], defaults, group["name"])
-                self.assertLess(defaults.get("low", 0), defaults.get("high", 1))
+                if group["name"] == "comfort":
+                    self.assertLess(defaults["low"], defaults["high"])
             self.assertEqual(sections({}), {g["name"]: g["default"] for g in serialized})
 
 
 class TestEntry(CoreCase):
+    async def test_configure_round_trips_saved_nested_targets(self):
+        self.set(MOTION, "off")
+        room = await self.add_room("Workshop", {"presence": [MOTION], "air": {"pm_target": 14},
+                                                "comfort": {"low": 69}, "covers": {"shade_position": 40}})
+        manager = self.hass.config_entries.options
+        form = await manager.async_init(room.entry.entry_id)
+        fields = probatio.to_field_list(form["data_schema"], custom_serializer=custom_serializer)
+        groups = {field["name"]: field["default"] for field in fields if field.get("type") == "expandable"}
+        self.assertEqual(groups["air"]["pm_target"], 14)
+        self.assertEqual(groups["comfort"]["low"], 69)
+        self.assertEqual(groups["covers"]["shade_position"], 40)
+        result = await manager.async_configure(form["flow_id"], {"presence": [MOTION], "hold": 15, **groups})
+        self.assertEqual(result["type"], "create_entry")
+        await self.settle()
+        self.assertEqual(room.entry.options["air"]["pm_target"], 14)
+
     async def test_single_press(self):
         self.set(LIGHT, "off", MODES)
         self.set(MOTION, "off")

@@ -9,6 +9,7 @@ from homeassistant.helpers import area_registry as ar, selector
 from .const import DEFAULTS, DOMAIN
 from .forms import ACTUATORS, entities, flatten, number, optional_sections, suggestions, validate_equipment
 from .lighting import leaves
+from .measurements import convert
 
 
 def room_schema(hass, options):
@@ -27,7 +28,7 @@ def room_schema(hass, options):
     }
     for field, limits_pair in limits.items():
         fields[vol.Required(field, default=options.get(field, DEFAULTS[field]))] = number(*limits_pair)
-    fields.update(optional_sections(hass.config.units.temperature_unit))
+    fields.update(optional_sections(hass.config.units.temperature_unit, options))
     return vol.Schema(fields)
 
 
@@ -66,8 +67,16 @@ class RoomForm:
                     return self.async_create_entry(title="", data=cfg)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=self.area.name, data={"area_id": self.area.id}, options=cfg)
-        initial = options if editing else suggestions(self.hass, self.area)
-        schema = self.add_suggested_values_to_schema(room_schema(self.hass, options), user_input or initial)
+        initial = user_input if user_input is not None else (
+            options if editing else suggestions(self.hass, self.area)
+        )
+        unit = self.hass.config.units.temperature_unit
+        if initial.get("unit", unit) != unit:
+            comfort = dict(initial["comfort"])
+            for key in ("low", "high", "sleep_low", "sleep_high"):
+                comfort[key] = round(convert(comfort[key], initial["unit"], unit) * 2) / 2
+            initial = {**initial, "comfort": comfort}
+        schema = self.add_suggested_values_to_schema(room_schema(self.hass, initial), initial)
         return self.async_show_form(step_id="room", data_schema=schema, errors=errors)
 
 

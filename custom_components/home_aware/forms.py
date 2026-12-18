@@ -24,7 +24,7 @@ def number(low, high, step=1):
     return selector.selector({"number": {"min": low, "max": high, "step": step, "mode": "box"}})
 
 
-def optional_sections(unit):
+def optional_sections(unit, initial):
     fahrenheit = unit == "°F"
     comfort = {
         vol.Optional("temperature"): entities("sensor", device_class="temperature"),
@@ -59,9 +59,10 @@ def optional_sections(unit):
     result = {}
     for name, fields in zip(GROUPS, (comfort, air, covers), strict=True):
         schema = vol.Schema(fields)
-        # The frontend initializes a collapsed section from its parent default.
-        # An empty dict masks required child defaults even when Core accepts it.
-        result[vol.Optional(name, default=schema({}))] = section(schema, {"collapsed": True})
+        # The frontend uses the parent default before child defaults or
+        # suggested values. Include saved settings and area suggestions here.
+        defaults = {**schema({}), **initial.get(name, {})}
+        result[vol.Optional(name, default=defaults)] = section(schema, {"collapsed": True})
     return result
 
 
