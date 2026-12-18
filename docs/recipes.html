@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes · Home Aware</title>
+<meta name="description" content="Worked configurations: wall buttons, sleep signals, daylight, seasonal limits, alerts and dashboards.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Recipes · Home Aware">
+<meta property="og:description" content="Worked configurations: wall buttons, sleep signals, daylight, seasonal limits, alerts and dashboards.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html" aria-current="page"><span>Recipes</span></a>
+            <ol class="toc"><li><a href="#wall-button">Keep the wall button in charge</a></li><li><a href="#bridge-scenes">Scenes stored on a lighting bridge</a></li><li><a href="#sleep-switch">A sleep switch by the bed</a></li><li><a href="#daylight">Let daylight veto the entry</a></li><li><a href="#warmer">Warmer evenings</a></li><li><a href="#seasonal">Seasonal comfort limits</a></li><li><a href="#away">Thermostat control only while someone is home</a></li><li><a href="#failed">Hear about a failed command</a></li><li><a href="#card">A room card</a></li><li><a href="#hands-off">Hands off the whole room</a></li></ol></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Recipes</h1>
+      <p class="lede">Worked setups for common rooms. The entity IDs are the ones Home Assistant generated for a room in an area called Study; copy yours from Settings › Entities.</p>
+    </header>
+
+    <section>
+      <h2 id="wall-button">Keep the wall button in charge</h2>
+      <p>Leave the button bound to its lamp in the lamp's own system, for example a dimmer paired in the lights' own app. The press then works even when Home Assistant is down.</p>
+      <ol class="steps">
+        <li><span>Find the button's event entity. Many button integrations create one event entity per button.</span></li>
+        <li><span>Add it to the room under Wall button events.</span></li>
+      </ol>
+      <p>Every press now holds lighting as soon as the event arrives, without waiting for the lamp to report its change. Home Aware never forwards the press, so the button's own binding stays the only thing that switches the lamp.</p>
+    </section>
+
+    <section>
+      <h2 id="bridge-scenes">Scenes stored on a lighting bridge</h2>
+      <p>A scene defined in Home Assistant lists its lights, so turning it on or applying it holds lighting without any setup. A scene stored on a lighting bridge often lists nothing, so Home Aware cannot tell which lights it touches. Add those scenes to the room under Scenes that pause lighting, and turning one on holds lighting there.</p>
+    </section>
+
+    <section>
+      <h2 id="sleep-switch">A sleep switch by the bed</h2>
+      <p>Create a Toggle helper named Bedroom asleep under Settings › Devices &amp; services › Helpers and add it to the bedroom under Sleep signals. While it is on there is no entry turn-on or adjustment, the thermostat uses the sleep limits, fans and purifiers stay at their lowest speed, and the blind stays still.</p>
+      <p>Switch it off in the morning with an automation:</p>
+      <pre><code>alias: Bedroom awake
+triggers:
+  - trigger: time
+    at: "07:00:00"
+actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.bedroom_asleep</code></pre>
+    </section>
+
+    <section>
+      <h2 id="daylight">Let daylight veto the entry</h2>
+      <p>Without an illuminance sensor, every entry counts as dark. Map one that sees the room's daylight, ideally away from the lamps it would otherwise measure, and set Turn on below. Watch the room's Illuminance sensor at dusk to pick the value. When daylight stops an entry, the decision reads <code>idle</code> with the reason <code>daylight</code>.</p>
+    </section>
+
+    <section>
+      <h2 id="warmer">Warmer evenings</h2>
+      <p>The curve's ends are settings. For a dimmer, warmer night, set Night brightness to 15% and Night color temperature to 2000&nbsp;K. If a bulb cannot go that warm, the command stops at the warmest value every bulb in it supports. For a gentler day, set Day color temperature to 4000&nbsp;K.</p>
+    </section>
+
+    <section>
+      <h2 id="seasonal">Seasonal comfort limits</h2>
+      <p>Create two Number helpers with your temperature unit, map them as the lower and upper limit helpers, and change them by season from a dashboard or a script. They replace the awake limits; the sleep limits stay as set in the form. A helper with no unit is read in Home Assistant's unit. An unavailable helper, or a range narrower than 0.5 degree or outside 10 to 32&nbsp;°C, makes the room's comfort functions wait until it is fixed.</p>
+      <pre><code>alias: Study winter limits
+sequence:
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.study_comfort_low
+    data:
+      value: 67
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.study_comfort_high
+    data:
+      value: 72</code></pre>
+    </section>
+
+    <section>
+      <h2 id="away">Thermostat control only while someone is home</h2>
+      <p>Create a Toggle helper named Climate allowed and pick it in each room's Require this switch field. This automation follows the number of people in the home zone:</p>
+      <pre><code>alias: Climate allowed while someone is home
+triggers:
+  - trigger: numeric_state
+    entity_id: zone.home
+    above: 0
+    id: home
+  - trigger: numeric_state
+    entity_id: zone.home
+    below: 1
+    id: away
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: home
+        sequence:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.climate_allowed
+    default:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.climate_allowed</code></pre>
+      <p>While the helper is off, the thermostat decision reads <code>blocked</code> with <code>disabled_by_helper</code> and the setpoint is left alone.</p>
+    </section>
+
+    <section>
+      <h2 id="failed">Hear about a failed command</h2>
+      <p>A command that fails or times out holds the function with <code>source: service_failed</code>. This automation raises a notification in Home Assistant when that happens:</p>
+      <pre><code>alias: Home Aware command failed
+triggers:
+  - trigger: state
+    entity_id: sensor.study_home_aware_study_lighting_decision
+    to: held
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.source == 'service_failed' }}"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Home Aware
+      message: A lighting command failed in the study, so lighting there is held.</code></pre>
+    </section>
+
+    <section>
+      <h2 id="card">A room card</h2>
+      <p>An entities card with the decision's reason on its own row:</p>
+      <pre><code>type: entities
+title: Study
+entities:
+  - entity: binary_sensor.study_home_aware_study_occupancy
+  - entity: sensor.study_home_aware_study_lighting_decision
+  - type: attribute
+    entity: sensor.study_home_aware_study_lighting_decision
+    attribute: reason
+    name: Reason
+  - entity: switch.study_home_aware_study_lighting_control
+  - entity: button.study_home_aware_study_resume_automation</code></pre>
+    </section>
+
+    <section>
+      <h2 id="hands-off">Hands off the whole room</h2>
+      <p>A script that switches every control in the room off. Name the control switches one by one: targeting the area would also switch off the room's other switches, a protected relay included.</p>
+      <pre><code>alias: Study hands off
+sequence:
+  - action: switch.turn_off
+    target:
+      entity_id:
+        - switch.study_home_aware_study_lighting_control
+        - switch.study_home_aware_study_fan_control</code></pre>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

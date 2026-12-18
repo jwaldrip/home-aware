@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision sensors · Home Aware</title>
+<meta name="description" content="Every state, attribute and reason a Home Aware decision sensor can show, and what each one means.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Decision sensors · Home Aware">
+<meta property="og:description" content="Every state, attribute and reason a Home Aware decision sensor can show, and what each one means.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html" aria-current="page"><span>Decisions</span></a>
+            <ol class="toc"><li><a href="#reading">Reading a decision sensor</a></li><li><a href="#states">States</a></li><li><a href="#attributes">Attributes</a></li><li><a href="#lighting">Lighting reasons</a></li><li><a href="#climate">Thermostat reasons</a></li><li><a href="#fan">Fan and purifier reasons</a></li><li><a href="#humidity">Humidity reasons</a></li><li><a href="#covers">Blind and vent reasons</a></li><li><a href="#advisory">Ventilation advisory</a></li></ol></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Decisions</h1>
+      <p class="lede">Each function in a room has a decision sensor. Its state says what Home Aware is doing; its attributes say why and, when there is a call to make, exactly which call.</p>
+    </header>
+
+    <section>
+      <h2 id="reading">Reading a decision sensor</h2>
+      <p>Open the sensor in Home Assistant, or Developer tools › States, to see its attributes. A lighting proposal captured from a Home Assistant Core run with synthetic entities:</p>
+      <pre><code>state: would_turn_on
+control_enabled: false
+reason: enter
+service: light.turn_on
+targets: [light.reading_lamp]
+parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
+      <p>The logbook records every state change, so a day of decisions sits next to everything else that happened in the room.</p>
+    </section>
+
+    <section>
+      <h2 id="states">States</h2>
+      <dl class="states">
+        <dt>idle</dt><dd>Nothing to do right now. When there is a reason, <code>reason</code> says what stopped or satisfied the function.</dd>
+        <dt>observing</dt><dd>The control was just switched off. The next evaluation replaces this with a proposal or <code>idle</code>.</dd>
+        <dt>would_turn_on<br>would_turn_off<br>would_set_temperature<br>would_set_percentage<br>would_set_humidity<br>would_set_cover_position</dt><dd>A proposal: <code>would_</code> plus the service Home Aware would call. Nothing was sent, because the control is off. For a shared thermostat, the rooms that can ask for changes show the proposal, and one of them sends it once climate control is on.</dd>
+        <dt>waiting</dt><dd>The function has something to do but is inside its wait between commands, or a thermostat has reached its write limit. The proposal stays in the attributes.</dd>
+        <dt>sent</dt><dd>The control is on and the call completed.</dd>
+        <dt class="held">held</dt><dd>Someone or something else took over. <code>source</code> names it and <code>until</code> says when the hold ends.</dd>
+        <dt>blocked</dt><dd>The function cannot act; <code>reason</code> says why.</dd>
+        <dt>excluded</dt><dd>Climate only: another room on the same thermostat is asking for changes while this one cannot, because its climate control or its required switch is off. Its limits still cap the setpoint while it is occupied or asleep.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2 id="attributes">Attributes</h2>
+      <dl class="states">
+        <dt>control_enabled</dt><dd>Whether the function's control switch is on.</dd>
+        <dt>reason</dt><dd>Why the decision came out this way. The tables below list every reason.</dd>
+        <dt>service</dt><dd>The service call, such as <code>light.turn_on</code>.</dd>
+        <dt>targets</dt><dd>The entity IDs the call goes to.</dd>
+        <dt>parameters</dt><dd>The call's data, such as <code>brightness_pct</code> or <code>temperature</code>.</dd>
+        <dt>source</dt><dd>On a hold: the entity that changed, the service another source called, <code>service_failed</code>, or a thermostat source listed below.</dd>
+        <dt>until</dt><dd>On a hold: Unix time in seconds when it ends, or empty when it lasts until vacancy.</dd>
+        <dt>baseline</dt><dd>Climate: the setpoint Home Aware treats as yours.</dd>
+        <dt>rooms</dt><dd>Climate: every area mapped to the thermostat, including rooms that can only veto.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2 id="lighting">Lighting reasons</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>enter</code></th><td>Entry: turn the selected bulbs on at the curve.</td></tr>
+            <tr><th scope="row"><code>adjust</code></th><td>Five-minute adjustment of lights that are on.</td></tr>
+            <tr><th scope="row"><code>vacant</code></th><td>The room emptied: turn off the bulbs that are on.</td></tr>
+            <tr><th scope="row"><code>already_on</code></th><td>A selected bulb was on at entry, so nothing was sent.</td></tr>
+            <tr><th scope="row"><code>already_off</code></th><td>Nothing lit to adjust or turn off.</td></tr>
+            <tr><th scope="row"><code>steady</code></th><td>Every lit bulb already matches the curve, or was skipped.</td></tr>
+            <tr><th scope="row"><code>daylight</code></th><td>Illuminance at or above the Turn on below setting.</td></tr>
+            <tr><th scope="row"><code>missing_lux</code></th><td>Every mapped illuminance sensor was stale, not in lx or out of range.</td></tr>
+            <tr><th scope="row"><code>sleep_or_unknown</code></th><td>Someone is asleep, or a sleep signal is unknown.</td></tr>
+            <tr><th scope="row"><code>missing_sun</code></th><td>The sun's elevation is unavailable.</td></tr>
+            <tr><th scope="row"><code>power_unavailable</code></th><td>A protected relay is not on.</td></tr>
+            <tr><th scope="row"><code>group_changed</code></th><td>A group's members changed since the room was saved. Save it again under Configure.</td></tr>
+            <tr><th scope="row"><code>missing_light</code></th><td>A mapped light or group member is unavailable.</td></tr>
+            <tr><th scope="row"><code>invalid_group</code></th><td>A group is empty, recursive, too deep or contains something other than a light.</td></tr>
+            <tr><th scope="row"><code>protected_light</code></th><td>A protected relay sits inside a light selection.</td></tr>
+            <tr><th scope="row"><code>power_relay</code></th><td>A selected light can only switch on and off.</td></tr>
+            <tr><th scope="row"><code>unavailable_or_unmapped</code></th><td>Blocked: a target became unavailable or falls outside the mapping.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="climate">Thermostat reasons</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>heat</code></th><td>Raise the setpoint for the coldest occupied or sleeping room.</td></tr>
+            <tr><th scope="row"><code>cool</code></th><td>Lower the setpoint for the warmest occupied or sleeping room.</td></tr>
+            <tr><th scope="row"><code>baseline</code></th><td>No room needs a change: return toward your own setpoint.</td></tr>
+            <tr><th scope="row"><code>steady</code></th><td>The thermostat is already within half a step of the target.</td></tr>
+            <tr><th scope="row"><code>conflicting_demand</code></th><td>A room asks for a change that another occupied or sleeping room cannot take, or a return to the baseline would push a room past its limits. Nothing changes.</td></tr>
+            <tr><th scope="row"><code>mode_mismatch</code></th><td>Rooms need heat while the thermostat is cooling, or the reverse. Home Aware never changes the mode.</td></tr>
+            <tr><th scope="row"><code>no_safe_target</code></th><td>No setpoint step fits inside every limit.</td></tr>
+            <tr><th scope="row"><code>unknown_presence</code></th><td>A room's occupancy or sleep state is unknown.</td></tr>
+            <tr><th scope="row"><code>invalid_room_temperature</code></th><td>A room that counts has no valid temperature reading.</td></tr>
+            <tr><th scope="row"><code>invalid_comfort_band</code></th><td>A comfort range is missing, narrower than 0.5 degree, or outside 50 to 89.6&nbsp;°F (10 to 32&nbsp;°C).</td></tr>
+            <tr><th scope="row"><code>invalid_thermostat</code></th><td>The thermostat's minimum, maximum, target step, setpoint or current temperature is missing or implausible.</td></tr>
+            <tr><th scope="row"><code>unit_mismatch</code></th><td>The thermostat reports a different unit from Home Assistant's.</td></tr>
+            <tr><th scope="row"><code>unsupported_target</code></th><td>The thermostat has no single target temperature, for example a heat and cool range.</td></tr>
+            <tr><th scope="row"><code>unsupported_mode</code>, <code>thermostat_unavailable</code></th><td>The thermostat is in a mode other than heat or cool, or is unavailable.</td></tr>
+            <tr><th scope="row"><code>unsupported_or_off</code></th><td>Blocked: the thermostat is off, unavailable or in a mode other than heat or cool.</td></tr>
+            <tr><th scope="row"><code>missing_or_stale_thermostat</code></th><td>Blocked: no setpoint, or no report from the thermostat for an hour.</td></tr>
+            <tr><th scope="row"><code>unknown_thermostat_grid</code></th><td>Blocked: Home Aware cannot read the thermostat's own unit and limits from Home Assistant.</td></tr>
+            <tr><th scope="row"><code>inconsistent_thermostat</code></th><td>Blocked: the thermostat's own setpoint does not match the one Home Assistant shows.</td></tr>
+            <tr><th scope="row"><code>awaiting_thermostat</code></th><td>Blocked: the last write is not confirmed yet. After 3 minutes without confirmation it becomes a hold.</td></tr>
+            <tr><th scope="row"><code>disabled_by_helper</code></th><td>Blocked: every enabled room's required switch is off.</td></tr>
+            <tr><th scope="row"><code>shared_thermostat_held</code></th><td>Blocked: a room on the same thermostat is held.</td></tr>
+            <tr><th scope="row"><code>not_participating</code></th><td>Excluded: this room's climate control or required switch is off while another room asks for changes. Its limits still count while it is occupied or asleep.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Thermostat hold sources: <code>setpoint_changed</code> (mode, unit, preset or setpoint changed by something else), <code>unconfirmed_setpoint</code>, <code>service_failed</code>, the thermostat's entity ID, or a service another source called on it: <code>set_temperature</code>, <code>set_hvac_mode</code>, <code>set_preset_mode</code>, <code>turn_on</code>, <code>turn_off</code>, <code>toggle</code>, or a scene's <code>turn_on</code> or <code>apply</code>. After <code>service_failed</code> or <code>unconfirmed_setpoint</code> the baseline stays; after anything else, the thermostat's new setting becomes the baseline when the hold ends.</p>
+    </section>
+
+    <section>
+      <h2 id="fan">Fan and purifier reasons</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>warm_room</code></th><td>Fan: the room is at or above its upper limit. Start or change speed.</td></tr>
+            <tr><th scope="row"><code>room_cooled</code></th><td>Fan: the room cooled below the release point. Turn off.</td></tr>
+            <tr><th scope="row"><code>vacant</code></th><td>Fan: the room is empty. Turn off.</td></tr>
+            <tr><th scope="row"><code>pm25_high</code></th><td>Purifier: PM2.5 at or above the target. Start or change speed.</td></tr>
+            <tr><th scope="row"><code>pm25_clear</code></th><td>Purifier: PM2.5 at or below 80% of the target. Turn off.</td></tr>
+            <tr><th scope="row"><code>sleep_cap</code></th><td>Someone is asleep: slow to the lowest speed.</td></tr>
+            <tr><th scope="row"><code>sleep_speed</code></th><td>Asleep and already at the lowest speed.</td></tr>
+            <tr><th scope="row"><code>steady</code></th><td>Already at the right speed.</td></tr>
+            <tr><th scope="row"><code>below_threshold</code></th><td>Off, and the reading is below the starting point.</td></tr>
+            <tr><th scope="row"><code>already_off</code>, <code>already_on</code></th><td>Already off, or running with no speed control.</td></tr>
+            <tr><th scope="row"><code>occupancy_unknown</code>, <code>sleep_unknown</code></th><td>Occupancy or sleep is unknown, so nothing starts or speeds up.</td></tr>
+            <tr><th scope="row"><code>missing_temperature_or_limit</code>, <code>missing_pm25_or_target</code></th><td>No valid reading or limit.</td></tr>
+            <tr><th scope="row"><code>temperature_unit_unknown</code></th><td>Home Assistant's temperature unit is neither °C nor °F.</td></tr>
+            <tr><th scope="row"><code>active_preset</code></th><td>A preset other than low, medium or high is active. Home Aware leaves it alone.</td></tr>
+            <tr><th scope="row"><code>fan_unavailable</code>, <code>unknown_fan_features</code></th><td>The fan is unavailable or reports no features.</td></tr>
+            <tr><th scope="row"><code>cannot_turn_off</code>, <code>cannot_cycle_fan</code></th><td>The fan cannot turn off, or cannot both turn on and off.</td></tr>
+            <tr><th scope="row"><code>no_sleep_speed</code></th><td>The fan has no speed below full, so it does not run during sleep.</td></tr>
+            <tr><th scope="row"><code>unknown_speed_step</code>, <code>unknown_fan_speed</code></th><td>The fan's speed steps or current speed cannot be read.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="humidity">Humidity reasons</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>humidifier_target</code>, <code>dehumidifier_target</code></th><td>Move the running device's target into your range.</td></tr>
+            <tr><th scope="row"><code>humidity_satisfied</code>, <code>steady</code></th><td>Already where it should be.</td></tr>
+            <tr><th scope="row"><code>humidity_device_not_running</code></th><td>The device is off. Home Aware never turns it on.</td></tr>
+            <tr><th scope="row"><code>unknown_humidity_device</code></th><td>The device is neither a humidifier nor a dehumidifier.</td></tr>
+            <tr><th scope="row"><code>active_humidity_mode</code></th><td>A mode other than normal or auto is active.</td></tr>
+            <tr><th scope="row"><code>missing_humidity_or_range</code></th><td>No valid humidity reading, or the range is outside 30 to 60%.</td></tr>
+            <tr><th scope="row"><code>unknown_humidity_capability</code></th><td>The device reports no target, minimum, maximum or step.</td></tr>
+            <tr><th scope="row"><code>no_safe_humidity_target</code></th><td>No whole-percent target fits both your range and the device's limits.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="covers">Blind and vent reasons</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>reduce_solar_gain</code></th><td>Blind: the room is above its upper limit. Go to the hot-room position.</td></tr>
+            <tr><th scope="row"><code>allow_solar_gain</code></th><td>Blind: the room is below its lower limit. Open fully.</td></tr>
+            <tr><th scope="row"><code>sleep_or_dark</code></th><td>Blind: someone is asleep, sleep is unknown, or the sun is below 5°.</td></tr>
+            <tr><th scope="row"><code>open_for_demand</code></th><td>Vent: the thermostat is in heat mode and heating a cold room, or in cool mode and cooling a warm one. Open fully.</td></tr>
+            <tr><th scope="row"><code>no_matching_demand</code></th><td>Vent: no matching demand. It stays where it is.</td></tr>
+            <tr><th scope="row"><code>unknown_sleep_or_stale_thermostat</code></th><td>Vent: the sleep state is unknown, or the thermostat has not reported for an hour.</td></tr>
+            <tr><th scope="row"><code>steady</code></th><td>Blind: already in the right position.</td></tr>
+            <tr><th scope="row"><code>missing_input_or_unsupported</code></th><td>No valid temperature, limits, sun, thermostat or position, or the cover cannot be positioned.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Any piece of equipment that becomes unavailable, or turns out to be a group, is blocked with <code>unavailable_or_group</code>.</p>
+    </section>
+
+    <section>
+      <h2 id="advisory">Ventilation advisory</h2>
+      <p>Rooms with carbon dioxide or VOC sensors get a Ventilation advisory sensor. It reads <code>ventilate</code> when carbon dioxide reaches its limit, 1000&nbsp;ppm by default, or VOC reaches its limit, 250&nbsp;ppb by default. Below both limits it reads <code>within_limits</code>, or unknown while a mapped reading is missing. Its attributes give the <code>reasons</code> (<code>co2_high</code>, <code>voc_high</code>) and the readings in ppm and ppb. The advisory never controls equipment.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

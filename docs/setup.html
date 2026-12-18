@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup · Home Aware</title>
+<meta name="description" content="Install Home Aware from its repository URL, add a room, watch its proposals and turn control on one function at a time.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Setup · Home Aware">
+<meta property="og:description" content="Install Home Aware from its repository URL, add a room, watch its proposals and turn control on one function at a time.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html" aria-current="page"><span>Setup</span></a>
+            <ol class="toc"><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#add-a-room">Add a room</a></li><li><a href="#room-form">The room form</a></li><li><a href="#entities">What a room creates</a></li><li><a href="#observe">Watch before you enable</a></li><li><a href="#enable">Turn control on</a></li><li><a href="#change">Change or remove a room</a></li><li><a href="#hardware">Check it on your hardware</a></li></ol></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Setup</h1>
+      <p class="lede">Install from the repository URL, add one room, read what it proposes, then turn control on one function at a time.</p>
+    </header>
+
+    <section>
+      <h2 id="requirements">Requirements</h2>
+      <ul class="notes">
+        <li>Home Assistant 2026.12.0 or newer. The light curve uses the built-in Sun integration.</li>
+        <li>A Home Assistant area for each room. Home Aware keeps one entry per area.</li>
+        <li>At least one motion or occupancy binary sensor in the room.</li>
+        <li>Dimmable lights for lighting control. On/off relays can be protected, never controlled.</li>
+        <li>A room temperature sensor for thermostat, fan, blind or vent control. A purifier needs a PM2.5 sensor and humidity equipment needs a humidity sensor.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="install">Install</h2>
+      <ol class="steps">
+        <li><span>Open Settings › Marketplace and install the repository by its URL, <code>https://github.com/jwaldrip/home-aware</code>, as an integration. The <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&amp;repository=home-aware&amp;category=integration">Add to Home Assistant link</a> opens the same dialog in your own instance.</span></li>
+        <li><span>Restart Home Assistant when prompted.</span></li>
+      </ol>
+      <p>Home Aware installs from this repository's URL rather than the default Marketplace catalog.</p>
+    </section>
+
+    <section>
+      <h2 id="add-a-room">Add a room</h2>
+      <ol class="steps">
+        <li><span>Open Settings › Devices &amp; services › Add integration › Home Aware, or follow <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=home_aware">this link</a>.</span></li>
+        <li><span>Pick the room's area. An area that already has an entry stops here with "This area already has an entry. Use Configure to edit it."</span></li>
+        <li><span>Fill in the room form. It suggests the area's motion and occupancy sensors and the area's own temperature and humidity sensors. It never pre-selects a light or any equipment Home Aware could control.</span></li>
+        <li><span>Submit. The room appears as a service device called Home Aware and the area name, with every control off.</span></li>
+      </ol>
+      <p>Add another entry for each further room. A light, relay or piece of equipment can belong to one room only. Rooms can share a thermostat.</p>
+    </section>
+
+    <section>
+      <h2 id="room-form">The room form</h2>
+      <p>Only the presence sensors are required. Pick nothing you do not want Home Aware to touch: anything left empty is ignored.</p>
+      <div class="schedule-wrap">
+        <table>
+          <caption>Lighting and timing</caption>
+          <thead><tr><th scope="col">Field</th><th scope="col">What it does</th><th scope="col">Default</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Motion and occupancy sensors</th><td>Any one on means occupied. Required.</td><td>none</td></tr>
+            <tr><th scope="row">Sleep signals</th><td>Binary sensors, toggles or switches. Any one on means asleep.</td><td>none</td></tr>
+            <tr><th scope="row">Dimmable lights or groups</th><td>Lighting targets. Groups resolve to their member bulbs.</td><td>none</td></tr>
+            <tr><th scope="row">Wall button events</th><td>Event entities whose press pauses automatic lighting.</td><td>none</td></tr>
+            <tr><th scope="row">Scenes that pause lighting</th><td>Scenes whose lights Home Assistant cannot list, such as scenes stored on a lighting bridge. Turning one on holds lighting. Scenes that list their lights are noticed without this.</td><td>none</td></tr>
+            <tr><th scope="row">Power relays to protect</th><td>Relays that must stay on, such as a smart plug feeding smart bulbs. Only relays Home Assistant shows as entities can be protected.</td><td>none</td></tr>
+            <tr><th scope="row">Room illuminance</th><td>Illuminance sensors in lx. Daylight at or above the threshold stops the entry turn-on.</td><td>none</td></tr>
+            <tr><th scope="row">Vacancy delay</th><td>Seconds with every presence sensor off before the room counts as empty.</td><td>300&nbsp;s</td></tr>
+            <tr><th scope="row">Manual hold</th><td>Minutes a manual change holds a function. 0 holds until vacancy.</td><td>60 min</td></tr>
+            <tr><th scope="row">Turn on below</th><td>Illuminance threshold for the entry turn-on.</td><td>50&nbsp;lx</td></tr>
+            <tr><th scope="row">Day and night brightness</th><td>Ends of the sun curve.</td><td>100% and 25%</td></tr>
+            <tr><th scope="row">Day and night color temperature</th><td>Ends of the sun curve.</td><td>4500&nbsp;K and 2200&nbsp;K</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Three collapsed sections hold the comfort controls: temperature, thermostat and circulation; humidity and air quality; blinds and smart vents. <a href="comfort.html">Comfort controls</a> explains each field, and the <a href="reference.html#options">reference</a> lists every range.</p>
+    </section>
+
+    <section>
+      <h2 id="entities">What a room creates</h2>
+      <p>Each room is a device named Home Aware and the area name. It always has:</p>
+      <ul class="notes">
+        <li><strong>Occupancy</strong>, a binary sensor: on, off, or unknown when no presence sensor is on and at least one is unavailable.</li>
+        <li><strong>Resume automation</strong>, a button that clears every hold in the room.</li>
+      </ul>
+      <p>For each function you map, it adds a control switch and a decision sensor: Lighting, Climate, Fan, Purifier, Humidifier, Blind and Vent. It also adds a measurement sensor for each kind of reading you map (Temperature, Humidity, Illuminance, PM2.5, Carbon dioxide, VOC) and a Ventilation advisory when you map carbon dioxide or VOC sensors.</p>
+      <p>Home Assistant builds the entity IDs from the area and device names. In a Home Assistant Core run with a room called Study, they came out like this:</p>
+      <pre><code>binary_sensor.study_home_aware_study_occupancy
+switch.study_home_aware_study_lighting_control
+sensor.study_home_aware_study_lighting_decision
+button.study_home_aware_study_resume_automation</code></pre>
+    </section>
+
+    <section>
+      <h2 id="observe">Watch before you enable</h2>
+      <p>Leave every control off. Walk in and out, use the wall button, let the evening go by, and read the decision sensors. With control off, a decision such as <code>would_turn_on</code> carries the full call as attributes, and nothing is sent:</p>
+      <pre><code>sensor.study_home_aware_study_lighting_decision: would_turn_on
+  control_enabled: false
+  reason: enter
+  service: light.turn_on
+  targets: [light.reading_lamp]
+  parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
+      <p class="small">Captured from a Home Assistant Core run with synthetic entities, the sun at −10° and default settings.</p>
+      <p>The logbook shows these sensors changing alongside whatever your existing automations did. <a href="decisions.html">Decision sensors</a> lists every state and reason.</p>
+    </section>
+
+    <section>
+      <h2 id="enable">Turn control on</h2>
+      <ol class="steps">
+        <li><span>Take the room's lights out of every other automatic controller: motion automations, adaptive lighting, schedules. Keep your alerts.</span></li>
+        <li><span>Switch Lighting control on.</span></li>
+        <li><span>Walk in, press the wall button once to turn the light off, and stay through the next adjustment. The light should stay off.</span></li>
+        <li><span>Leave for longer than the vacancy delay, come back, and check the logbook for calls that Home Aware did not make.</span></li>
+        <li><span>Switch Lighting control off at any time to stop its automatic writes.</span></li>
+      </ol>
+      <p>Enable comfort functions the same way, one at a time. <a href="migration.html">Moving a room over</a> covers thermostats and shared equipment.</p>
+    </section>
+
+    <section>
+      <h2 id="change">Change or remove a room</h2>
+      <p>Use Configure on the room's entry to change its inputs, targets or settings. Saving reloads the room. If the mapping changed, every control in that room goes back off and its holds are cleared, so new equipment never inherits permission.</p>
+      <p>Deleting the entry removes the room's stored controls and holds.</p>
+    </section>
+
+    <section>
+      <h2 id="hardware">Check it on your hardware</h2>
+      <p>The automated tests use Home Assistant Core with synthetic entities. Before you add more rooms, run the check above with a real motion sensor, a dimmable light and the wall button that already controls it. Record the Home Aware version, how fast the light and the button respond, and any other writer you found in the logbook.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

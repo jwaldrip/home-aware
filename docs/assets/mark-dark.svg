@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 232" width="232" height="232" role="img" aria-label="Home Aware">
+  <title>Home Aware</title>
+  <defs>
+    <radialGradient id="pool" cx="38" cy="214" r="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9227"/>
+      <stop offset="1" stop-color="#FFDABB"/>
+    </radialGradient>
+  </defs>
+  <path d="M38 214V68A146 146 0 0 1 184 214Z" fill="url(#pool)"/>
+  <path d="M38 232H0V0H232V232H184V214H214V18H18V214H38Z" fill="#E8E9E4"/>
+  <rect x="38" y="68" width="12" height="146" fill="#E8E9E4"/>
+  <path d="M50 68.49A146 146 0 0 1 184 214" fill="none" stroke="#E8E9E4" stroke-width="5"/>
+</svg>

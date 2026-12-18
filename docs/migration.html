@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving a room over · Home Aware</title>
+<meta name="description" content="Move a room from existing occupancy and lighting automations to Home Aware without two controllers fighting.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Moving a room over · Home Aware">
+<meta property="og:description" content="Move a room from existing occupancy and lighting automations to Home Aware without two controllers fighting.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html" aria-current="page"><span>Migration</span></a>
+            <ol class="toc"><li><a href="#principle">One automatic writer per device</a></li><li><a href="#inventory">1. List what writes to the room</a></li><li><a href="#observe">2. Run Home Aware beside them</a></li><li><a href="#handover">3. Hand over one function at a time</a></li><li><a href="#thermostat">4. Thermostats last</a></li><li><a href="#rollback">Rolling back</a></li><li><a href="#record">Before the next room</a></li></ol></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Migration</h1>
+      <p class="lede">How to move a room from existing motion, adaptive lighting and climate automations to Home Aware without two controllers writing the same light.</p>
+    </header>
+
+    <section>
+      <h2 id="principle">One automatic writer per device</h2>
+      <p>Home Aware does not edit, disable or detect your automations. If another controller keeps writing a light that Home Aware controls, Home Aware sees each of those writes as a manual change and holds lighting, so nothing fights, but the room also stops following the sun. Hand each device to exactly one automatic controller.</p>
+    </section>
+
+    <section>
+      <h2 id="inventory">1. List what writes to the room</h2>
+      <ul class="notes">
+        <li>For each light, thermostat, fan, purifier, humidifier, blind and vent you plan to map, open the entity in Home Assistant and check its Related panel for automations, scripts and scenes that use it.</li>
+        <li>Note light groups and helpers those automations depend on. When you retire an automation, its helpers, dashboards and scripts can still point at things that no longer do anything.</li>
+        <li>Keep alerts and notifications. They read state and do not write to mapped devices.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="observe">2. Run Home Aware beside them</h2>
+      <p>Add the room with every control off. Your existing automations keep running the room, and Home Aware's decision sensors show what it would have done. Compare its proposals in the logbook with what actually happened: entries, the light levels after sunset, what happened when someone used the wall button, and when the lights went off.</p>
+      <p>Expect the decision to read <span class="held">held</span> when another automation writes a mapped light. That is Home Aware noticing another writer, which is the point of this step.</p>
+    </section>
+
+    <section>
+      <h2 id="handover">3. Hand over one function at a time</h2>
+      <ol class="steps">
+        <li><span>Disable the automations that write the room's lights. Disable rather than delete, so rolling back is one switch.</span></li>
+        <li><span>Switch Lighting control on.</span></li>
+        <li><span>Walk in, press the wall button once to turn the light off, and stay through the next adjustment. The light should stay off. Then leave for longer than the vacancy delay and come back.</span></li>
+        <li><span>Check the logbook for light calls Home Aware did not make. Any you find mean a writer is still active.</span></li>
+        <li><span>Repeat for the fan, purifier, humidity equipment, blind and vent, one at a time.</span></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2 id="thermostat">4. Thermostats last</h2>
+      <ul class="notes">
+        <li>Turn off schedules and automations that write the setpoint first, including other integrations' eco or away features that change it.</li>
+        <li>Set the thermostat to heat or cool with the setpoint you want as the baseline. Home Aware stays within 3&nbsp;°F of it.</li>
+        <li>Map the thermostat in every room it serves, then switch Climate control on in the rooms that should count.</li>
+        <li>Use the Require this switch field for away or seasonal shutoffs instead of an automation that writes the setpoint.</li>
+      </ul>
+      <p class="redline"><strong>Any setpoint or mode change Home Aware did not make holds climate</strong> in every room on that thermostat. A schedule left running will keep it held.</p>
+    </section>
+
+    <section>
+      <h2 id="rollback">Rolling back</h2>
+      <p>Switch the function's control off. Home Aware stops writing at once and goes back to proposing. Re-enable the automation you disabled. Nothing else needs to change.</p>
+    </section>
+
+    <section>
+      <h2 id="record">Before the next room</h2>
+      <p>Write down the Home Aware version, how quickly the light and wall button responded on your hardware, and any other writer you found. Then do the next room. Rooms run independently, apart from a thermostat they share.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,180 @@
+{
+  "title": "Home Aware",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a room",
+        "description": "Each room has its own inputs. You can use the same thermostat in several rooms.",
+        "data": {
+          "area_id": "Area"
+        }
+      },
+      "room": {
+        "title": "Room inputs and targets",
+        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "data": {
+          "presence": "Motion and occupancy sensors (any on)",
+          "sleep": "Sleep signals (any on)",
+          "lights": "Dimmable lights or groups",
+          "buttons": "Wall button events that pause adaptation",
+          "scenes": "Scenes that pause lighting",
+          "protected": "Power relays to protect (must stay on)",
+          "illuminance": "Room illuminance",
+          "vacancy": "Vacancy delay (seconds)",
+          "hold": "Manual hold (minutes, 0 until vacancy)",
+          "dark_below": "Turn on below (lx)",
+          "day_brightness": "Day brightness (%)",
+          "night_brightness": "Night brightness (%)",
+          "day_kelvin": "Day color temperature (K)",
+          "night_kelvin": "Night color temperature (K)"
+        },
+        "sections": {
+          "comfort": {
+            "name": "Temperature, thermostat and circulation",
+            "description": "Use your Home Assistant temperature unit. Helpers replace the awake limits. Pick the same thermostat for rooms sharing a zone. Disable other setpoint writers before enabling control.",
+            "data": {
+              "temperature": "Room air temperature sensors",
+              "thermostat": "Thermostat serving this room",
+              "climate_enabled": "Require this switch for thermostat control",
+              "fan": "Circulation fan",
+              "low_helper": "Lower limit helper",
+              "high_helper": "Upper limit helper",
+              "low": "Awake lower limit",
+              "high": "Awake upper limit",
+              "sleep_low": "Sleep lower limit",
+              "sleep_high": "Sleep upper limit"
+            }
+          },
+          "air": {
+            "name": "Humidity and air quality",
+            "description": "Choose a particle filter for PM2.5. Carbon dioxide and VOC levels give ventilation advisories only. Humidity targets apply only to running equipment.",
+            "data": {
+              "humidity": "Relative humidity sensors",
+              "pm25": "PM2.5 sensors",
+              "co2": "Carbon dioxide sensors",
+              "voc": "VOC sensors (ppb)",
+              "humidifier": "Humidifier or dehumidifier",
+              "purifier": "Particle purifier",
+              "humidity_low": "Humidity minimum (%)",
+              "humidity_high": "Humidity maximum (%)",
+              "pm_target": "PM2.5 target (µg/m³)",
+              "co2_limit": "Carbon dioxide advisory (ppm)",
+              "voc_limit": "VOC advisory (ppb)"
+            }
+          },
+          "covers": {
+            "name": "Blinds and smart vents",
+            "description": "Daytime shading can open for warmth. Only select safe coverings. Vents open for matching HVAC demand and never close automatically.",
+            "data": {
+              "blind": "Blind, shade, curtain or shutter",
+              "shade_position": "Hot room position (% open)",
+              "vent": "Supply vent (damper)"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "protected_light": "A protected relay is in this light selection.",
+      "missing_light": "A light or group member is unavailable. Check the selection.",
+      "invalid_group": "Select individual bulbs if a group hides its members, is empty, is recursive or contains a non-light.",
+      "power_relay": "Select dimmable bulbs, not on/off power relays.",
+      "already_owned": "Choose a separate device for each room and role, except shared thermostats.",
+      "invalid_band": "Each upper limit must be greater than its lower limit.",
+      "needs_temperature": "Add a temperature sensor for comfort or cover control.",
+      "needs_thermostat": "Add the thermostat supplying this vent.",
+      "needs_particles": "A particle purifier needs a PM2.5 sensor.",
+      "needs_humidity": "Choose a room humidity sensor.",
+      "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
+      "feedback": "Use original sensor inputs rather than Home Aware outputs."
+    },
+    "abort": {
+      "already_configured": "This area already has an entry. Use Configure to edit it.",
+      "missing_area": "That area no longer exists."
+    }
+  },
+  "options": {
+    "step": {
+      "room": {
+        "title": "Room inputs and targets",
+        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "data": {
+          "presence": "Motion and occupancy sensors (any on)",
+          "sleep": "Sleep signals (any on)",
+          "lights": "Dimmable lights or groups",
+          "buttons": "Wall button events that pause adaptation",
+          "scenes": "Scenes that pause lighting",
+          "protected": "Power relays to protect (must stay on)",
+          "illuminance": "Room illuminance",
+          "vacancy": "Vacancy delay (seconds)",
+          "hold": "Manual hold (minutes, 0 until vacancy)",
+          "dark_below": "Turn on below (lx)",
+          "day_brightness": "Day brightness (%)",
+          "night_brightness": "Night brightness (%)",
+          "day_kelvin": "Day color temperature (K)",
+          "night_kelvin": "Night color temperature (K)"
+        },
+        "sections": {
+          "comfort": {
+            "name": "Temperature, thermostat and circulation",
+            "description": "Use your Home Assistant temperature unit. Helpers replace the awake limits. Pick the same thermostat for rooms sharing a zone. Disable other setpoint writers before enabling control.",
+            "data": {
+              "temperature": "Room air temperature sensors",
+              "thermostat": "Thermostat serving this room",
+              "climate_enabled": "Require this switch for thermostat control",
+              "fan": "Circulation fan",
+              "low_helper": "Lower limit helper",
+              "high_helper": "Upper limit helper",
+              "low": "Awake lower limit",
+              "high": "Awake upper limit",
+              "sleep_low": "Sleep lower limit",
+              "sleep_high": "Sleep upper limit"
+            }
+          },
+          "air": {
+            "name": "Humidity and air quality",
+            "description": "Choose a particle filter for PM2.5. Carbon dioxide and VOC levels give ventilation advisories only. Humidity targets apply only to running equipment.",
+            "data": {
+              "humidity": "Relative humidity sensors",
+              "pm25": "PM2.5 sensors",
+              "co2": "Carbon dioxide sensors",
+              "voc": "VOC sensors (ppb)",
+              "humidifier": "Humidifier or dehumidifier",
+              "purifier": "Particle purifier",
+              "humidity_low": "Humidity minimum (%)",
+              "humidity_high": "Humidity maximum (%)",
+              "pm_target": "PM2.5 target (µg/m³)",
+              "co2_limit": "Carbon dioxide advisory (ppm)",
+              "voc_limit": "VOC advisory (ppb)"
+            }
+          },
+          "covers": {
+            "name": "Blinds and smart vents",
+            "description": "Daytime shading can open for warmth. Only select safe coverings. Vents open for matching HVAC demand and never close automatically.",
+            "data": {
+              "blind": "Blind, shade, curtain or shutter",
+              "shade_position": "Hot room position (% open)",
+              "vent": "Supply vent (damper)"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "protected_light": "A protected relay is in this light selection.",
+      "missing_light": "A light or group member is unavailable. Check the selection.",
+      "invalid_group": "Select individual bulbs if a group hides its members, is empty, is recursive or contains a non-light.",
+      "power_relay": "Select dimmable bulbs, not on/off power relays.",
+      "already_owned": "Choose a separate device for each room and role, except shared thermostats.",
+      "invalid_band": "Each upper limit must be greater than its lower limit.",
+      "needs_temperature": "Add a temperature sensor for comfort or cover control.",
+      "needs_thermostat": "Add the thermostat supplying this vent.",
+      "needs_particles": "A particle purifier needs a PM2.5 sensor.",
+      "needs_humidity": "Choose a room humidity sensor.",
+      "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
+      "feedback": "Use original sensor inputs rather than Home Aware outputs."
+    }
+  }
+}

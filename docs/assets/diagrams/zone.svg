@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
+  <title id="t">Three rooms sharing one thermostat while heating</title>
+  <desc id="d">A worked example in degrees Fahrenheit. The bedroom is asleep, measures 64 against a sleep range of 66 to 72, and needs 2 degrees more. The study is occupied, measures 70 against 68 to 74, and allows 2 degrees less to 4 degrees more. The den is vacant and nobody is asleep, so it is ignored. The thermostat reads 67 with a baseline setpoint of 68. Heating by the 2 degrees the bedroom needs gives 69, which sits inside 3 degrees of the baseline and not below it, so Home Aware proposes a setpoint of 69.</desc>
+  <style>
+    text{font-family:"DIN Alternate","Bahnschrift","DIN 2014","Arial Narrow",Arial,sans-serif;fill:#222524}
+    .name{font-size:17px;font-weight:700}
+    .state{font-size:13px}
+    .small{font-size:12px}
+    .need{font-size:14px;font-weight:700}
+    .step{font-size:14px}
+    .grey{fill:#6E736F}
+  </style>
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V6" stroke="#6E736F" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="470" fill="#ECEDE8"/>
+
+  <text x="220" y="34" class="small">60 °F</text>
+  <text x="370" y="34" class="small" text-anchor="middle">70 °F</text>
+  <text x="520" y="34" class="small" text-anchor="end">80 °F</text>
+
+  <!-- bedroom -->
+  <text class="name" x="40" y="86">Bedroom</text>
+  <text class="state" x="40" y="106">asleep, sleep range</text>
+  <path d="M220 92H520" stroke="#222524" stroke-width="1.5"/>
+  <rect x="310" y="84" width="90" height="16" fill="#FFDABB" stroke="#222524" stroke-width="1.5"/>
+  <path d="M280 72V112" stroke="#222524" stroke-width="3"/>
+  <text x="280" y="66" class="small" text-anchor="middle">64</text>
+  <text x="355" y="124" class="small" text-anchor="middle">66 to 72</text>
+  <text class="need" x="540" y="97">needs +2 °F</text>
+
+  <!-- study -->
+  <text class="name" x="40" y="186">Study</text>
+  <text class="state" x="40" y="206">occupied, awake range</text>
+  <path d="M220 192H520" stroke="#222524" stroke-width="1.5"/>
+  <rect x="340" y="184" width="90" height="16" fill="#FFDABB" stroke="#222524" stroke-width="1.5"/>
+  <path d="M370 172V212" stroke="#222524" stroke-width="3"/>
+  <text x="370" y="166" class="small" text-anchor="middle">70</text>
+  <text x="385" y="224" class="small" text-anchor="middle">68 to 74</text>
+  <text class="need" x="540" y="197">allows −2 to +4 °F</text>
+
+  <!-- den -->
+  <text class="name grey" x="40" y="276">Den</text>
+  <text class="state grey" x="40" y="296">vacant, nobody asleep</text>
+  <path d="M220 282H520" stroke="#9EA39F" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <rect x="340" y="274" width="90" height="16" fill="none" stroke="#9EA39F" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M385 264V300" stroke="#9EA39F" stroke-width="3"/>
+  <text x="385" y="258" class="small grey" text-anchor="middle">71</text>
+  <text class="need grey" x="540" y="287">ignored</text>
+
+  <!-- thermostat -->
+  <path d="M40 330H520" stroke="#222524" stroke-width="2"/>
+  <text class="name" x="40" y="380">Thermostat</text>
+  <text class="state" x="40" y="400">shared, heating</text>
+  <path d="M220 386H520" stroke="#222524" stroke-width="1.5"/>
+  <rect x="295" y="376" width="90" height="20" fill="url(#hatch)" stroke="#6E736F" stroke-width="1"/>
+  <rect x="340" y="376" width="45" height="20" fill="#FFB46B" stroke="#222524" stroke-width="1.5"/>
+  <path d="M340 356V412" stroke="#222524" stroke-width="2" stroke-dasharray="3 3"/>
+  <text x="340" y="350" class="small" text-anchor="middle">baseline 68</text>
+  <path d="M325 404V420" stroke="#222524" stroke-width="2.5"/>
+  <text x="325" y="436" class="small" text-anchor="middle">reads 67</text>
+  <path d="M355 368L362 358H348Z" fill="#222524"/>
+  <path d="M355 368V404" stroke="#222524" stroke-width="3.5"/>
+  <text x="295" y="456" class="small">65 to 71: within 3 °F of baseline</text>
+  <text class="need" x="540" y="391">sets 69 °F</text>
+
+  <!-- worked steps -->
+  <path d="M676 36V440" stroke="#222524" stroke-width="1"/>
+  <g class="step">
+    <text x="696" y="62" font-weight="700">How 69 °F is chosen</text>
+    <text x="696" y="96">1  Only occupied or sleeping</text>
+    <text x="716" y="116">rooms count.</text>
+    <text x="696" y="150">2  The coldest room needs</text>
+    <text x="716" y="170">+2 °F; no room can take</text>
+    <text x="716" y="190">more than +4 °F.</text>
+    <text x="696" y="224">3  The thermostat reads 67 °F,</text>
+    <text x="716" y="244">so heat to 67 + 2 = 69 °F.</text>
+    <text x="696" y="278">4  Stay within 3 °F of the</text>
+    <text x="716" y="298">68 °F baseline, and not below</text>
+    <text x="716" y="318">it while heating.</text>
+    <text x="696" y="352">5  Write climate.set_temperature</text>
+    <text x="716" y="372">at most once in 15 minutes</text>
+    <text x="716" y="392">and 24 times a day.</text>
+  </g>
+</svg>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">How a manual hold starts and ends</title>
+  <desc id="d">Two states. Following the room: with control on Home Aware sends one command per decision, with control off it only shows the proposal. Held: no automatic writes for that function, and a light you turned off stays off. A hold starts on a wall button event, when a mapped light changes without a command from Home Aware (a scene, an app or the switch itself), when an automation, script or dashboard calls a light service on it, or when a command fails or times out. A hold ends on confirmed vacancy, when the hold timer ends (60 minutes by default, 0 means only vacancy) or when the Resume automation button is pressed.</desc>
+  <style>
+    text{font-family:"DIN Alternate","Bahnschrift","DIN 2014","Arial Narrow",Arial,sans-serif;fill:#222524}
+    .title{font-size:20px;font-weight:700;letter-spacing:2px}
+    .body{font-size:14px}
+    .item{font-size:13.5px}
+    .red{fill:#B3261E}
+  </style>
+  <defs>
+    <marker id="headred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#B3261E"/>
+    </marker>
+    <marker id="headink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#222524"/>
+    </marker>
+  </defs>
+  <rect width="960" height="400" fill="#ECEDE8"/>
+
+  <rect x="40" y="36" width="340" height="132" fill="#ECEDE8" stroke="#222524" stroke-width="2.6"/>
+  <text class="title" x="60" y="76">FOLLOWING THE ROOM</text>
+  <text class="body" x="60" y="110">Control on: sends one command per decision</text>
+  <text class="body" x="60" y="136">Control off: shows the proposal only</text>
+
+  <rect x="580" y="36" width="340" height="132" fill="#F3DCD6" stroke="#B3261E" stroke-width="3"/>
+  <text class="title red" x="600" y="76">HELD</text>
+  <text class="body" x="600" y="110">No automatic writes for this function</text>
+  <text class="body" x="600" y="136">A light you turned off stays off</text>
+
+  <path d="M384 78H574" stroke="#B3261E" stroke-width="2.6" marker-end="url(#headred)"/>
+  <path d="M576 126H386" stroke="#222524" stroke-width="2.6" marker-end="url(#headink)"/>
+  <text x="480" y="68" font-size="13" font-weight="700" text-anchor="middle" class="red">you take over</text>
+  <text x="480" y="148" font-size="13" font-weight="700" text-anchor="middle">released</text>
+
+  <path d="M40 200H920" stroke="#222524" stroke-width="1"/>
+  <text x="40" y="232" font-size="15" font-weight="700" class="red">Starts a hold</text>
+  <g class="item">
+    <text x="40" y="262">Event from a mapped wall button</text>
+    <text x="40" y="288">A mapped light changes without a command from Home Aware</text>
+    <text x="40" y="314">A light or scene call from an automation, script or dashboard</text>
+    <text x="40" y="340">A command fails or gets no answer in 30 seconds</text>
+  </g>
+  <text x="560" y="232" font-size="15" font-weight="700">Ends a hold</text>
+  <g class="item">
+    <text x="560" y="262">Confirmed vacancy, then lights that are on turn off</text>
+    <text x="560" y="288">The hold timer: 60 minutes by default</text>
+    <text x="560" y="314">With the timer at 0, only vacancy</text>
+    <text x="560" y="340">The Resume automation button</text>
+  </g>
+  <text x="40" y="382" font-size="13">Holds are kept per function. A thermostat hold applies to every room that shares the thermostat.</text>
+</svg>

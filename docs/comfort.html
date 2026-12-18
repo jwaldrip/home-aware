@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comfort controls · Home Aware</title>
+<meta name="description" content="Shared thermostats, circulation fans, particle purifiers, humidity equipment, blinds, vents and ventilation advisories.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Comfort controls · Home Aware">
+<meta property="og:description" content="Shared thermostats, circulation fans, particle purifiers, humidity equipment, blinds, vents and ventilation advisories.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html" aria-current="page"><span>Comfort</span></a>
+            <ol class="toc"><li><a href="#before">Before you start</a></li><li><a href="#readings">How readings are taken</a></li><li><a href="#thermostat">Shared thermostat</a></li><li><a href="#fan">Circulation fan</a></li><li><a href="#purifier">Particle purifier</a></li><li><a href="#humidity">Humidity equipment</a></li><li><a href="#blind">Blind</a></li><li><a href="#vent">Supply vent</a></li><li><a href="#advisory">Ventilation advisory</a></li><li><a href="#never">What comfort control never does</a></li></ol></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Comfort</h1>
+      <p class="lede">A room can also steer a shared thermostat, a circulation fan, a particle purifier, humidity equipment, a blind and a supply vent. Each has its own control switch, starts off, and works inside limits that no setting can widen.</p>
+    </header>
+
+    <section>
+      <h2 id="before">Before you start</h2>
+      <ul class="notes">
+        <li>Thermostat, fan, blind and vent control need at least one room temperature sensor. A purifier needs a PM2.5 sensor; humidity equipment needs a humidity sensor; a vent also needs the thermostat that supplies it.</li>
+        <li>Comfort limits use your Home Assistant temperature unit. The defaults are 68 to 74&nbsp;°F awake and 66 to 72&nbsp;°F asleep, or 20 to 23.5&nbsp;°C and 19 to 22&nbsp;°C.</li>
+        <li>Two optional helpers, an <code>input_number</code> or <code>number</code> each, can replace the awake limits, for example to change them by season. The sleep limits always come from the form.</li>
+        <li>Pick each piece of equipment for one room only. Rooms can share a thermostat.</li>
+        <li>Turn off any other automation that writes the same setpoint, fan, purifier, humidifier, blind or vent before you switch its control on.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="readings">How readings are taken</h2>
+      <p>Home Aware reads only the sensors you map, and it ignores any reading that is older than an hour, in the wrong unit, of the wrong device class or outside a plausible indoor range. Several sensors of one kind combine like this:</p>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Reading</th><th scope="col">Unit</th><th scope="col">Accepted range</th><th scope="col">Several sensors</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Temperature</th><td>°C or °F, converted to yours</td><td>−20 to 60&nbsp;°C</td><td>median</td></tr>
+            <tr><th scope="row">Humidity</th><td>%</td><td>0 to 100</td><td>median</td></tr>
+            <tr><th scope="row">Illuminance</th><td>lx</td><td>0 to 200,000</td><td>median</td></tr>
+            <tr><th scope="row">PM2.5</th><td>µg/m³</td><td>0 to 2000</td><td>highest</td></tr>
+            <tr><th scope="row">Carbon dioxide</th><td>ppm</td><td>200 to 50,000</td><td>highest</td></tr>
+            <tr><th scope="row">VOC</th><td>ppb</td><td>0 to 100,000</td><td>highest</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The room shows each combined reading as its own sensor. With no usable reading, that sensor is unknown and the functions that depend on it do nothing.</p>
+    </section>
+
+    <section>
+      <h2 id="thermostat">Shared thermostat</h2>
+      <figure class="wide">
+        <img src="assets/diagrams/zone.svg" width="960" height="470" alt="Worked example of three rooms sharing one thermostat while heating. Described in the text below.">
+      </figure>
+      <p>Pick the same thermostat in every room it serves. Home Aware then plans one setpoint for all of them:</p>
+      <ol class="notes">
+        <li>Only rooms that are occupied or asleep count, and a sleeping room uses its sleep limits. If any room's occupancy or sleep is unknown, nothing changes.</li>
+        <li>Rooms with Climate control on ask for changes. Every counting room on the thermostat can veto one, including rooms whose control is off: the gap between each room's temperature and its limits caps how far the setpoint may move.</li>
+        <li>The thermostat's own reading plus the largest rise asked for gives the heating target; minus the largest fall gives the cooling target. With nothing asked for, the target is your own setpoint, the baseline.</li>
+        <li>The target stays within 3&nbsp;°F (1.67&nbsp;°C) of the baseline, inside 50 to 89.6&nbsp;°F (10 to 32&nbsp;°C), inside the thermostat's limits, never below the baseline while heating and never above it while cooling. It then snaps to the thermostat's step.</li>
+        <li>A request that another counting room cannot take, a return to the baseline that would push a room past its limits, or a demand that does not match the thermostat's mode changes nothing.</li>
+      </ol>
+      <p>The baseline is your setpoint as Home Aware first finds it, kept across restarts. Change the setpoint, mode or preset yourself and Home Aware treats it as a manual change: climate is held in every room on that thermostat, and when the hold ends your new setting becomes the baseline. A failed or unconfirmed write holds climate too, but keeps the old baseline.</p>
+      <p>Writes are rationed per thermostat: at least 15 minutes apart and no more than 24 in any 24 hours. Each write must show up on the thermostat within 3 minutes, or Home Aware stops and holds climate.</p>
+      <p>Home Aware works only with a thermostat in heat or cool mode with a single target temperature that reports its own unit, minimum, maximum and target step, so it can round each proposal to a supported step. It never changes the HVAC mode, the fan mode or a preset, and never writes a heat and cool range.</p>
+      <p>The optional <strong>Require this switch for thermostat control</strong> field takes an <code>input_boolean</code> or <code>switch</code>. While it is off, that room stops asking for changes, which suits an away mode or a seasonal shutoff. If it is off in every room with climate control on, the thermostat is left alone.</p>
+      <p>While no room on the thermostat has climate control on, every room shows the same proposal and nothing is sent. Once one room has it on, only rooms with control on, and with their required switch on, can ask for a change. The others read <code>excluded</code>, and their limits still cap the setpoint while they are occupied or asleep.</p>
+    </section>
+
+    <section>
+      <h2 id="fan">Circulation fan</h2>
+      <ul class="notes">
+        <li>Starts at the room's upper comfort limit, then steps to the middle and top speeds at 1&nbsp;°C (1.8&nbsp;°F) and 2&nbsp;°C (3.6&nbsp;°F) above it.</li>
+        <li>Steps back down, and finally turns off, half a step (0.5&nbsp;°C, 0.9&nbsp;°F) below each threshold, so it does not flutter around a limit.</li>
+        <li>Speeds are 33, 66 and 100%, matched to the fan's own speed steps. Presets named low, medium or high count as those speeds.</li>
+        <li>During sleep it runs at the lowest speed only. A fan with no speed below full is never started during sleep.</li>
+        <li>Turns off when the room is vacant and starts only in an occupied room.</li>
+        <li>Any other preset, such as a breeze or nature mode, means hands off.</li>
+        <li>Waits 5 minutes between its own commands.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="purifier">Particle purifier</h2>
+      <ul class="notes">
+        <li>Use a fan entity that drives the purifier, and map PM2.5 sensors in µg/m³. The target defaults to 10&nbsp;µg/m³.</li>
+        <li>Runs at the lowest speed from the target, the middle speed from 1.5 times the target and full speed from twice the target.</li>
+        <li>Turns off at 80% of the target. Occupancy does not matter; sleep keeps it at the lowest speed.</li>
+        <li>Carbon dioxide and VOC readings never drive it.</li>
+        <li>Waits 10 minutes between its own commands.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="humidity">Humidity equipment</h2>
+      <ul class="notes">
+        <li>Takes one humidifier entity whose device class is humidifier or dehumidifier. The range defaults to 35 to 55% and can sit anywhere from 30 to 60%.</li>
+        <li>Acts only while the device is already on and in normal or auto mode. It never switches the device on or off and never changes its mode, so a dry tank or a deliberately switched-off unit stays off.</li>
+        <li>Moves the device's own target to the nearest whole percent inside your range: the dry end for a humidifier, the wet end for a dehumidifier. The device keeps regulating itself.</li>
+        <li>Needs the device to report its current target and its minimum and maximum. Without them it does nothing.</li>
+        <li>Waits 15 minutes between its own commands.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="blind">Blind</h2>
+      <ul class="notes">
+        <li>Takes one cover with the device class blind, curtain, shade or shutter that can be set to a position. Other device classes are refused when you save the room, and a cover group is never moved.</li>
+        <li>With the sun 5° or more above the horizon and nobody asleep: above the room's upper limit it moves to the hot-room position, 20% open by default; below the lower limit it opens fully to let the sun in.</li>
+        <li>It never moves while anyone sleeps, while sleep is unknown, or while the cover is already moving.</li>
+        <li>It acts on temperature whether or not the room is occupied.</li>
+        <li>Waits 15 minutes between its own commands.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="vent">Supply vent</h2>
+      <ul class="notes">
+        <li>Takes one cover with the device class damper that can be set to a position, plus the thermostat that supplies it.</li>
+        <li>Opens fully when the room is occupied or someone sleeps there, and the thermostat is in heat mode and actively heating while the room is below its lower limit, or in cool mode and actively cooling while the room is above its upper limit.</li>
+        <li>Needs a report from the thermostat within the last hour and a known sleep state. Otherwise it waits.</li>
+        <li>It never closes a vent. Closing dampers changes the pressure in the ducts, and that protection belongs to the HVAC system.</li>
+        <li>Waits 15 minutes between its own commands.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="advisory">Ventilation advisory</h2>
+      <p>Map carbon dioxide sensors in ppm or VOC sensors in ppb and the room gets a Ventilation advisory sensor. It reads <code>ventilate</code> at or above either limit, 1000&nbsp;ppm and 250&nbsp;ppb by default. It has no control switch because it never controls anything: open a window or run your own automation from it.</p>
+    </section>
+
+    <section>
+      <h2 id="never">What comfort control never does</h2>
+      <ul class="notes">
+        <li>Change an HVAC mode, a fan mode or a dual setpoint.</li>
+        <li>Switch humidity equipment on or off or change its mode.</li>
+        <li>Close a vent, or move a blind during sleep.</li>
+        <li>Use a special fan preset.</li>
+        <li>Guess which equipment is safe: it acts only on what you map, of the device classes listed above.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>
