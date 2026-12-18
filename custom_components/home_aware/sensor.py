@@ -1,13 +1,49 @@
 """Expose the last decision and its proposed service arguments."""
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 
 from .entity import RoomEntity
+from .measurements import METRICS
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     room = entry.runtime_data
-    async_add_entities(Decision(room, scope) for scope in room.scopes)
+    entities = [Decision(room, scope) for scope in room.scopes]
+    entities.extend(Measurement(room, key) for key in room.metrics)
+    if "co2" in room.metrics or "voc" in room.metrics:
+        entities.append(Advisory(room, "ventilation", "Ventilation advisory"))
+    async_add_entities(entities)
+
+
+class Measurement(RoomEntity, SensorEntity):
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, room, metric):
+        name = {"pm25": "PM2.5", "co2": "Carbon dioxide", "voc": "VOC"}.get(metric, metric.capitalize())
+        super().__init__(room, metric, name)
+        self.metric = metric
+        cls, unit, *_ = METRICS[metric]
+        self._attr_device_class = SensorDeviceClass(cls)
+        self._attr_native_unit_of_measurement = unit or room.hass.config.units.temperature_unit
+
+    @property
+    def native_value(self):
+        return self.room.metrics[self.metric]
+
+
+class Advisory(RoomEntity, SensorEntity):
+    @property
+    def native_value(self):
+        if self.room.advice:
+            return "ventilate"
+        if any(self.room.metrics[k] is None for k in ("co2", "voc") if k in self.room.metrics):
+            return None
+        return "within_limits"
+
+    @property
+    def extra_state_attributes(self):
+        return {"reasons": self.room.advice, "co2_ppm": self.room.metrics.get("co2"),
+                "voc_ppb": self.room.metrics.get("voc")}
 
 
 class Decision(RoomEntity, SensorEntity):

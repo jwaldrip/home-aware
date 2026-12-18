@@ -5,8 +5,16 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .room import Room
+from .zone import Zones
 
 PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH, Platform.BUTTON)
+
+
+async def async_setup(hass, config):
+    zones = Zones(hass)
+    await zones.load()
+    hass.data[DOMAIN] = zones
+    return True
 
 
 async def async_setup_entry(hass, entry):

@@ -7,18 +7,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import area_registry as ar, selector
 
 from .const import DEFAULTS, DOMAIN
+from .forms import ACTUATORS, entities, flatten, number, optional_sections, suggestions, validate_equipment
 from .lighting import leaves
-
-
-def entities(domain, multiple=True, device_class=None):
-    options = {"domain": domain, "multiple": multiple}
-    if device_class:
-        options["device_class"] = device_class
-    return selector.selector({"entity": options})
-
-
-def number(low, high, step=1):
-    return selector.selector({"number": {"min": low, "max": high, "step": step, "mode": "box"}})
 
 
 def room_schema(hass, options):
@@ -37,16 +27,22 @@ def room_schema(hass, options):
     }
     for field, limits_pair in limits.items():
         fields[vol.Required(field, default=options.get(field, DEFAULTS[field]))] = number(*limits_pair)
+    fields.update(optional_sections(hass.config.units.temperature_unit))
     return vol.Schema(fields)
 
 
 def validate_room(hass, cfg, current=None):
     if not cfg.get("presence"):
         raise ValueError("no_presence")
+    cfg["unit"] = str(hass.config.units.temperature_unit)
     cfg["bulbs"] = list(leaves(hass, cfg.get("lights", []), cfg.get("protected", [])))
+    equipment = validate_equipment(hass, flatten(cfg))
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id == current:
             continue
+        other_cfg = flatten(other.options)
+        if equipment.intersection(other_cfg.get(k) for k in ACTUATORS):
+            raise ValueError("already_owned")
         assigned = set(other.options.get("bulbs", []))
         if assigned.intersection(cfg["bulbs"]) or assigned.intersection(cfg.get("protected", [])):
             raise ValueError("already_owned")
@@ -70,7 +66,8 @@ class RoomForm:
                     return self.async_create_entry(title="", data=cfg)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title=self.area.name, data={"area_id": self.area.id}, options=cfg)
-        schema = self.add_suggested_values_to_schema(room_schema(self.hass, options), user_input or options)
+        initial = options if editing else suggestions(self.hass, self.area)
+        schema = self.add_suggested_values_to_schema(room_schema(self.hass, options), user_input or initial)
         return self.async_show_form(step_id="room", data_schema=schema, errors=errors)
 
 

@@ -1,5 +1,6 @@
 """Load the packaged integration in Core, with disposable state and no real devices."""
 
+import asyncio
 from pathlib import Path
 import tempfile
 import unittest
@@ -36,6 +37,9 @@ class CoreCase(unittest.IsolatedAsyncioTestCase):
             self.hass.services.async_register(domain, service, receive)
 
     async def settle(self):
+        # Room and zone callbacks coalesce with call_soon, outside Core's task set.
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
         await self.hass.async_block_till_done()
 
     async def add_room(self, name, options, error=None):

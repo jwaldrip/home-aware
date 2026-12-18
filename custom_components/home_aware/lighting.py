@@ -1,10 +1,9 @@
 """Resolve light groups to individual bulbs, never to an area-wide service call."""
 
-from statistics import median
-
 from homeassistant.core import HomeAssistant
 
 from .common import Action, valid, value
+from .measurements import measure
 
 
 def leaves(hass: HomeAssistant, ids, protected=()) -> tuple[str, ...]:
@@ -53,16 +52,10 @@ def light_plan(hass, cfg, targets, edge, sleeping, now):
     if edge == "enter":
         if lit:
             return "already_on", None
-        readings = []
-        for eid in cfg.get("illuminance", []):
-            state = hass.states.get(eid)
-            lux = value(state.state) if valid(state) else None
-            if (lux is not None and 0 <= lux <= 200000 and state.attributes.get("unit_of_measurement") == "lx"
-                    and now - state.last_reported.timestamp() <= 3600):
-                readings.append(lux)
-        if cfg.get("illuminance") and not readings:
+        lux = measure(hass, "illuminance", cfg.get("illuminance", ()), now)
+        if cfg.get("illuminance") and lux is None:
             return "missing_lux", None
-        if readings and median(readings) >= cfg["dark_below"]:
+        if lux is not None and lux >= cfg["dark_below"]:
             return "daylight", None
     elif not lit:
         return "already_off", None
