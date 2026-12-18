@@ -7,7 +7,7 @@ from datetime import timedelta
 import logging
 from time import time
 
-from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -18,9 +18,9 @@ from homeassistant.helpers.temperature import display_temp
 
 from .actuator import Actuator, HandoffError, matches, read_device, signature
 from .climate_policy import _setpoint, plan_climate
-from .common import changes_thermostat, local_time, service_targets, valid
+from .common import authorized_thermostat_call, changes_thermostat, local_time, valid
 from .const import DOMAIN, HVAC_ZONE
-from .force_policy import force_target, in_window, plan_force
+from .force_policy import REST, force_target, in_window, plan_force
 from .measurements import convert
 from .zone import Zone
 
@@ -49,6 +49,7 @@ class HvacZone:
         self.dirty = False
         self.preview = {}
         self.switch_lock = asyncio.Lock()
+        self.safety_interrupt = False
 
     async def load(self):
         self.saved = await self.store.async_load() or {}
@@ -103,15 +104,15 @@ class HvacZone:
     def started(self, hass):
         self.closed = False
         self.manager.controllers[self.eid] = self
+        self.cancel_shutdown = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.shutdown)
         self.cancels.extend((async_track_state_change_event(hass, (self.eid,), self.changed),
                              hass.bus.async_listen(EVENT_CALL_SERVICE, self.called),
                              async_track_time_interval(hass, self.tick, timedelta(seconds=30))))
         self.schedule()
 
-    @callback
-    def called(self, event):
+    async def called(self, event):
         if (event.context.id != self.actuator.context and changes_thermostat(event.data)
-                and self.eid in service_targets(self.hass, event.data)):
+                and await authorized_thermostat_call(self.hass, event, self.eid)):
             self.override(event.data["service"])
 
     @callback
@@ -128,12 +129,16 @@ class HvacZone:
         for key in ("snapshot", "pending", "observed", "transition"):
             self.saved.pop(key, None)
         self.memory.pop("action", None)
+        self.memory.pop("last_direction", None)
 
     def override(self, source):
         # An outside writer now owns the thermostat. Never restore over them.
         if self.job and self.job is not asyncio.current_task():
             self.job.cancel()
         self.forget_ownership()
+        self.safety_interrupt = False
+        self.shared.pop("handoff", None)
+        self.manager.save()
         self.actuator.response.set()
         minutes = self.cfg["hold"]
         self.saved["hold"] = {"source": source, "until": self.now() + minutes * 60 if minutes else None}
@@ -142,6 +147,7 @@ class HvacZone:
 
     def resume(self):
         self.saved.pop("hold", None)
+        ir.async_delete_issue(self.hass, DOMAIN, f"handoff_{self.eid}")
         self.store.async_delay_save(lambda: self.saved, 1)
         self.schedule()
 
@@ -149,6 +155,11 @@ class HvacZone:
         if self.closed:
             return
         self.dirty = True
+        pending = self.saved.get("pending")
+        if (pending and self.job and not self.safety_interrupt and self.cfg["strategy"] == "forced"
+                and self.at_limit(pending["mode"]) and self.saved.get("transition") != "release"):
+            self.safety_interrupt = True
+            self.job.cancel()
         if self.job is None and not self.switch_lock.locked():
             self.job = self.hass.async_create_task(self.run(), eager_start=False)
             self.job.add_done_callback(self.finished)
@@ -164,6 +175,11 @@ class HvacZone:
         self.dirty = False
         try:
             await self.evaluate()
+        except asyncio.CancelledError:
+            if not self.safety_interrupt:
+                raise
+            self.safety_interrupt = False
+            await self.fail_safe()
         except (HomeAssistantError, TimeoutError, OSError) as err:
             _LOGGER.warning("HVAC command failed for %s: %s", self.eid, err)
             await self.fail_safe()
@@ -175,11 +191,14 @@ class HvacZone:
                                          translation_placeholders={"thermostat": self.eid})
             if enabled and self.enabled:
                 return
+            self.active[HVAC_ZONE] = enabled
             if self.job:
-                self.job.cancel()
+                # An accepted command may still be waiting on a cloud echo.
+                # Let it settle before comparing actual state with the baseline.
+                if not self.actuator.dispatched:
+                    self.job.cancel()
                 with suppress(asyncio.CancelledError):
                     await self.job
-            self.active[HVAC_ZONE] = enabled
             self.reset_want()
             if not enabled and self.saved.get("snapshot"):
                 try:
@@ -191,14 +210,52 @@ class HvacZone:
                 self.report("idle" if enabled else "observing", "permission_changed")
         self.schedule()
 
+    async def shutdown(self, _event):
+        """Return owned equipment before a planned Core outage."""
+        was_enabled = self.enabled
+        self.closed = True
+        if not self.saved.get("snapshot"):
+            return
+        await self.enable(HVAC_ZONE, False)
+        if was_enabled and not self.shared.get("fault") and not self.saved.get("hold"):
+            self.saved["stopped"] = signature(self.hass.states.get(self.eid))
+            self.active[HVAC_ZONE] = True
+            await self.persist()
+
     async def stop(self):
         self.closed = True
         self.manager.controllers.pop(self.eid, None)
+        if hasattr(self, "cancel_shutdown"):
+            self.cancel_shutdown()
         try:
             await self.enable(HVAC_ZONE, False)
+            if self.shared.get("fault") and self.saved.get("snapshot"):
+                # The entry and its Store can be deleted even when the device
+                # is unreachable. The manager owns this one remaining handoff.
+                self.shared["recovery"] = {"strategy": self.cfg["strategy"],
+                                           "snapshot": self.saved["snapshot"],
+                                           "pending": self.saved.get("pending"),
+                                           "observed": self.saved.get("observed")}
+                await self.manager.store.async_save(self.manager.data)
+                self.manager.watch_recovery(self.eid)
+                self.forget_ownership()
+                await self.persist()
         finally:
             for cancel in self.cancels:
                 cancel()
+
+    def at_limit(self, mode):
+        if mode not in ("heat", "cool"):
+            return False
+        cfg = self.settings()
+        for key in self.members:
+            if room := self.manager.rooms.get(key):
+                room.read_metrics()
+                temp = room.metrics.get("temperature")
+                if temp is not None and ((mode == "heat" and temp >= cfg["ceiling"])
+                                         or (mode == "cool" and temp <= cfg["floor"])):
+                    return True
+        return False
 
     def demands(self):
         requests = []
@@ -229,6 +286,9 @@ class HvacZone:
             return False
         if self.cfg["strategy"] == "forced" and self.memory.get("action") not in ("heat", "cool"):
             return False
+        if helper := room.cfg.get("climate_enabled"):
+            if not self.hass.states.is_state(helper, "on"):
+                return False
         return bool(room.occupied or room.comfort_sleep() or (self.window() and room.entry.entry_id == self.members[0]))
 
     def device(self):
@@ -270,6 +330,9 @@ class HvacZone:
         now = self.now()
         state = self.hass.states.get(self.eid)
         if self.shared.get("fault"):
+            if self.eid in self.manager.recoveries:
+                self.report("fault", "check_thermostat")
+                return
             if valid(state) and state.state == "off":
                 self.clear_fault()
             elif self.saved.get("snapshot") and now - self.saved.get("retry", 0) >= 180:
@@ -277,6 +340,11 @@ class HvacZone:
             else:
                 self.report("fault", "check_thermostat")
             return
+        if "stopped" in self.saved and valid(state) and not state.attributes.get("restored"):
+            if self.saved.pop("stopped") != signature(state):
+                self.override("changed_while_stopped")
+                return
+            await self.persist()
         if hold := self.saved.get("hold"):
             if not hold["until"] or now < hold["until"]:
                 self.report("held", "manual_override", **hold)
@@ -304,6 +372,14 @@ class HvacZone:
             if self.saved.get("transition"):
                 await self.release()
                 return
+        if forced and snapshot and self.at_limit(self.memory.get("action")):
+            await self.actuator.command("off", releasing=True)
+            confirmed = self.now()
+            self.memory.update(action="off", last_end=confirmed, since=confirmed)
+            self.reset_want()
+            await self.persist()
+            self.report("sent", "safety_stop")
+            return
         if forced and not self.window():
             self.reset_want()
             await self.release()
@@ -315,6 +391,8 @@ class HvacZone:
             error = "thermostat_unavailable_or_unsupported"
         elif forced and not {"heat", "cool", "off"} <= set(device.state.attributes.get("hvac_modes", ())):
             error = "unsupported_modes"
+        elif device.state.attributes.get("preset_mode") not in (None, "none", "manual"):
+            error = "active_preset"
         if error:
             self.reset_want()
             if error == "missing_room" and any(not self.hass.config_entries.async_get_entry(k) for k in self.members):
@@ -333,8 +411,16 @@ class HvacZone:
         else:
             await self.gentle(cfg, device, rooms, now)
 
+    def baseline(self, device):
+        if prior := self.shared.get("handoff"):
+            if signature(device.state) in prior["states"]:
+                return convert(prior["target"], prior["unit"], self.hass.config.units.temperature_unit)
+            self.shared.pop("handoff")
+            self.manager.save()
+        return device.actual
+
     async def gentle(self, cfg, device, rooms, now):
-        base = self.saved.get("snapshot", {}).get("target", device.actual)
+        base = self.saved["snapshot"]["target"] if "snapshot" in self.saved else self.baseline(device)
         if self.saved.get("snapshot") and self.saved["snapshot"]["unit"] != cfg["unit"]:
             await self.release()
             return
@@ -362,8 +448,10 @@ class HvacZone:
 
     def take_over(self, device):
         if "snapshot" not in self.saved:
-            self.saved["snapshot"] = {"mode": device.state.state, "target": device.actual,
+            self.saved["snapshot"] = {"mode": device.state.state, "target": self.baseline(device),
                                       "unit": str(self.hass.config.units.temperature_unit)}
+            self.shared.pop("handoff", None)
+            self.manager.save()
             self.saved["observed"] = signature(device.state)
 
     async def forced(self, cfg, device, rooms, now):
@@ -401,6 +489,7 @@ class HvacZone:
         if device.state.state != intent:
             await self.actuator.command(intent)
         if intent == "off":
+            now = self.now()
             memory["last_end"] = now
         else:
             # Mode changes can replace the target feature and native grid.
@@ -413,6 +502,7 @@ class HvacZone:
             if device.actual != target:
                 await self.actuator.command(intent, target)
             memory["starts"] = [s for s in memory.get("starts", []) if now - s < 86400] + [now]
+            memory["last_direction"] = intent
         memory.update(action=intent, since=now)
         self.saved.pop("transition", None)
         memory.pop("want", None)
@@ -437,6 +527,23 @@ class HvacZone:
             self.override("thermostat_changed")
             return
         self.saved["transition"] = "release"
+        if (self.cfg["strategy"] == "forced" and mode != "off"
+                and (self.at_limit(mode) or state.state not in ("off", mode)
+                     or (state.state == "off" and self.memory.get("last_direction") not in (None, mode)
+                         and self.now() - self.memory.get("last_end", 0) < REST))):
+            # Never reverse a running compressor or re-energize a mode that
+            # just hit a zone limit. Require a human to select a safe baseline.
+            if state.state != "off":
+                await self.actuator.command("off", releasing=True)
+            self.active[HVAC_ZONE] = False
+            self.saved["hold"] = {"source": "check_thermostat", "until": None}
+            ir.async_create_issue(self.hass, DOMAIN, f"handoff_{self.eid}", is_fixable=False, is_persistent=True,
+                                  severity=ir.IssueSeverity.WARNING, translation_key="zone_fault",
+                                  translation_placeholders={"thermostat": self.eid})
+            self.forget_ownership()
+            self.memory["last_end"] = self.now()
+            await self.persist()
+            return
         if state.state != mode:
             if self.cfg["strategy"] == "gentle":
                 self.override("mode_changed")

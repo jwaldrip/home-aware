@@ -7,6 +7,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
+from .actuator import Recovery
 from .climate_policy import Demand, plan_climate
 from .common import valid, value
 from .const import DOMAIN, HVAC_ZONE
@@ -22,11 +23,19 @@ class Zones:
         self.zones = {}
         self.controllers = {}
         self.rooms = {}
+        self.recoveries = {}
 
     async def load(self):
         self.data = await self.store.async_load() or {}
         self.sync_claims()
+        for eid, data in self.data.items():
+            if data.get("recovery"):
+                self.watch_recovery(eid)
         async_dispatcher_connect(self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self.entry_changed)
+
+    def watch_recovery(self, eid):
+        if eid not in self.recoveries:
+            self.recoveries[eid] = Recovery(self, eid)
 
     @callback
     def entry_changed(self, change, entry):
@@ -49,6 +58,13 @@ class Zones:
                 continue
             data["owner"] = owners.get(eid)
             data["epoch"] = data.get("epoch", 0) + 1
+            if data["owner"] and "base" in data:
+                data["handoff"] = {"target": data["base"], "unit": data["unit"],
+                                   "states": [[data["mode"], temp, data.get("preset")]
+                                              for temp in (data.get("observed"), data.get("expected"),
+                                                           data.get("display")) if temp is not None]}
+            elif not data["owner"]:
+                data.pop("handoff", None)
             for key in ("base", "expected", "observed", "display"):
                 data.pop(key, None)
             if zone := self.zones.get(eid):

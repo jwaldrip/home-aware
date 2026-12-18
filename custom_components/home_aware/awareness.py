@@ -35,6 +35,9 @@ class Awareness:
         self._end = time.fromisoformat(cfg["night_end"]) if cfg.get("night_end") else None
         self.watched = set(cfg.get("pulse", ())) | set(cfg.get("sustain", ()))
         self.watched.update(cfg[k] for k in ("bedtime_when", "morning_when", "sleep_source") if cfg.get(k))
+        self._sources = set(cfg.get("sleep", ()))
+        if source := cfg.get("sleep_source"):
+            self._sources.add(source)
         self.tick()
 
     def _local(self):
@@ -53,12 +56,15 @@ class Awareness:
             self._activity()
         if eid == cfg.get("bedtime_when"):
             self._remember_stay()
+        if eid in self._sources or eid in (cfg.get("bedtime_when"), cfg.get("morning_when")):
+            self._remember_sleep(eid, new)
 
     def tick(self):
         if self.room.cfg.get("sustain") and self.room.signal("presence") is True:
             self._activity()
         if self.room.cfg.get("bedtime_when"):
             self._remember_stay()
+        self._remember_sleep()
 
     def presence(self) -> bool | None:
         physical = self.room.signal("presence")
@@ -143,22 +149,53 @@ class Awareness:
             self.room.saved.setdefault("night", {})["awoke"] = day.isoformat()
             self.room.save()
 
+    def _sleep_signal(self, eid, state):
+        cfg = self.room.cfg
+        if not valid(state) or state.attributes.get("restored"):
+            return None
+        if eid != cfg.get("sleep_source"):
+            return state.state == "on" if state.state in ("on", "off") else None
+        if state.state in ("off", "idle", "paused", "standby"):
+            return False
+        favorite = state.attributes.get(cfg.get("sleep_attribute", "current_favorite_name"))
+        if state.state not in ("playing", "on") or not isinstance(favorite, str) or not favorite.strip():
+            return None
+        return favorite.strip().casefold() == cfg.get("sleep_value", "Hush").strip().casefold()
+
+    def _remember_sleep(self, changed=None, new=None):
+        """Retain each confirmed source until it reports clear, even across restart."""
+        cfg = self.room.cfg
+        if not (self._sources and self._start and (cfg.get("bedtime_when") or cfg.get("morning_when"))):
+            return
+        now = self._local()
+        admit = self._night_end(now) is not None and self._stay(now) is True
+        prior = self.room.saved.get("night", {}).get("sleeping", ())
+        if not admit and not prior:
+            return
+        active = []
+        for eid in self._sources:
+            # Use the event itself so an off/on pair in one loop breaks continuity.
+            state = new if eid == changed else self.room.hass.states.get(eid)
+            signal = self._sleep_signal(eid, state)
+            if signal is not False and (eid in prior or (admit and signal is True)):
+                active.append(eid)
+        if len(active) != len(prior) or any(eid not in prior for eid in active):
+            self.room.saved.setdefault("night", {})["sleeping"] = active
+            self.room.save()
+
     def sleeping(self) -> bool | None:
-        """Only actual sleep blocks light entry. An absent guest leaves an office."""
+        """The clock can end a dim profile, but cannot clear a sleeping person."""
         cfg = self.room.cfg
         if (cfg.get("bedtime_when") or cfg.get("morning_when")) and (stay := self._stay(self._local())) is not True:
+            for eid in self.room.saved.get("night", {}).get("sleeping", ()):
+                signal = self._sleep_signal(eid, self.room.hass.states.get(eid))
+                if signal is True:
+                    return True
+                if signal is None:
+                    stay = None
             return stay
         bed = self.room.signal("sleep")
         if bed is True or not (eid := cfg.get("sleep_source")):
             return bed
-        player = self.room.hass.states.get(eid)
-        if not valid(player) or player.attributes.get("restored"):
-            return None
-        if player.state in ("off", "idle", "paused", "standby"):
-            return bed
-        favorite = player.attributes.get(cfg.get("sleep_attribute", "current_favorite_name"))
-        if player.state not in ("playing", "on") or not isinstance(favorite, str) or not favorite.strip():
-            return None
-        if favorite.strip().casefold() == cfg.get("sleep_value", "Hush").strip().casefold():
-            return True
-        return bed
+        sound = self._sleep_signal(eid, self.room.hass.states.get(eid))
+        return bed if sound is False else sound

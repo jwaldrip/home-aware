@@ -32,7 +32,19 @@ class NextWake(RoomEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        return self.room.wake.attributes
+        # Entity readers may not have permission to read every source calendar.
+        # Expose the room alarm and availability, not individual plan times or names.
+        attrs = self.room.wake.attributes
+        statuses = {row["status"] for row in attrs.get("plans", [])}
+        if statuses.intersection(("unavailable", "malformed")):
+            status = "calendar_unavailable"
+        elif "travel_unavailable" in statuses:
+            status = "travel_unavailable"
+        elif "no_events" in statuses and not statuses.intersection(("event", "all_day")):
+            status = "no_events"
+        else:
+            status = "scheduled" if self.native_value else "no_alarm"
+        return {"schedule_status": status, "ramp_start": attrs.get("ramp_start")}
 
 
 class Suggestions(RoomEntity, SensorEntity):

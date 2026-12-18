@@ -5,8 +5,12 @@ from datetime import datetime
 from math import isfinite
 from zoneinfo import ZoneInfo
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.const import ENTITY_MATCH_ALL
 from homeassistant.core import State
-from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
+from homeassistant.helpers.target import (
+    TargetSelection, async_extract_excluded_entity_ids, async_extract_referenced_entity_ids,
+)
 
 
 def local_time(hass, timestamp):
@@ -24,10 +28,13 @@ def service_targets(hass, data):
             return set(target.get("entities", {}))
         if service != "turn_on":
             return set()
-    selected = async_extract_referenced_entity_ids(hass, TargetSelection(target))
-    ids = selected.referenced | selected.indirectly_referenced
-    if "all" in ids:
+    selection = TargetSelection(target)
+    if ENTITY_MATCH_ALL in selection.entity_ids:
         ids = set(hass.states.async_entity_ids(None if domain == "homeassistant" else domain))
+        ids.difference_update(async_extract_excluded_entity_ids(hass, selection))
+    else:
+        selected = async_extract_referenced_entity_ids(hass, selection)
+        ids = selected.referenced | selected.indirectly_referenced
     if domain != "homeassistant":
         ids = {eid for eid in ids if eid.startswith(domain + ".")}
     if domain == "scene":
@@ -36,6 +43,23 @@ def service_targets(hass, data):
                 members = state.attributes.get("entity_id") or ()
                 ids.update([members] if isinstance(members, str) else members)
     return ids
+
+
+async def authorized_thermostat_call(hass, event, eid):
+    """Service events precede the entity-level authorization check in Core."""
+    ids = service_targets(hass, event.data)
+    if eid not in ids:
+        return False
+    if not (user_id := event.context.user_id):
+        return True
+    user = await hass.auth.async_get_user(user_id)
+    if not user or not user.is_active:
+        return False
+    if user.is_admin:
+        return True
+    if event.data["service_data"].get("entity_id") == ENTITY_MATCH_ALL:
+        return user.permissions.check_entity(eid, POLICY_CONTROL)
+    return all(user.permissions.check_entity(target, POLICY_CONTROL) for target in ids)
 
 
 def changes_thermostat(data):

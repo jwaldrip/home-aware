@@ -145,6 +145,24 @@ class TestForcedZone(unittest.TestCase):
         self.assertEqual(plan_force(ZONE, [PRIORITY], memory, 699), ("resting", None))
         self.assertEqual(plan_force(ZONE, [PRIORITY], memory, 700), ("heat", "heat"))
 
+    def test_reversing_after_coasting_requires_margin_or_a_hard_limit(self):
+        for cfg, last, edge, near, far, crossed, want in (
+            (ZONE, "heat", 74, 74.9, 75, 80, "cool"),
+            (ZONE, "cool", 70, 69.1, 69, 62, "heat"),
+            (METRIC, "heat", 23, 23.4, 23.5, 27, "cool"),
+            (METRIC, "cool", 20, 19.6, 19.5, 17, "heat"),
+        ):
+            room = PRIORITY if cfg is ZONE else replace(PRIORITY, low=20, high=23)
+            memory = owned("off", 0, last_direction=last)
+            self.assertEqual(plan_force(cfg, [replace(room, temperature=edge)], memory, 1), ("in_band", None))
+            for instant in (100, 1200):
+                self.assertEqual(plan_force(cfg, [replace(room, temperature=near)], memory, instant),
+                                 ("coasting", None))
+            self.assertEqual(plan_force(cfg, [replace(room, temperature=far)], memory, 1201), ("confirming", None))
+            self.assertEqual(plan_force(cfg, [replace(room, temperature=far)], memory, 1381), (want, want))
+            rooms = [replace(room, temperature=near), replace(OTHER, temperature=crossed)]
+            self.assertEqual(plan_force(cfg, rooms, memory, 1382), (want, want))
+
     def test_reversal_stops_before_rest_and_never_skips_rest(self):
         memory = {"mode": "cool"}
         self.assertEqual(plan_force(ZONE, [PRIORITY], memory, 0), ("confirming", None))

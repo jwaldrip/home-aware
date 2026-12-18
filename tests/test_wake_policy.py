@@ -29,7 +29,7 @@ class TestWakePolicy(unittest.TestCase):
         events = [{"summary": "Appointment", "start": f"2026-01-05T{start}:00+00:00",
                    "end": "2026-01-05T18:00:00+00:00"} for start in ("04:30", "10:30", "11:30", "17:00")]
         response = {"calendar.work": {"events": events}}
-        source = calendar_starts(response, "calendar.work", {0: row}, day, ZONE)[0, day]
+        source = calendar_starts(response, "calendar.work", {0: row}, day, ZONE)[0, day][0]
         self.assertEqual(source[1].isoformat(), "2026-01-05T06:30:00-05:00")
         _, wake = wake_time(None, row, day, ZONE, True, source)
         self.assertEqual(wake.isoformat(), "2026-01-05T06:00:00-05:00")

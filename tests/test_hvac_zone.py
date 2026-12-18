@@ -4,8 +4,10 @@ import asyncio
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.components.climate import DATA_COMPONENT, ClimateEntityFeature, HVACMode
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.core import Context
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
@@ -25,6 +27,8 @@ class Plant(Thermostat):
         self.fail_off = self.fail_target = self.ignore_mode = False
         self.gate = None
         self.on_mode = None
+        self.delay = None
+        self.proceed = None
         self.apply_mode(mode)
 
     def apply_mode(self, mode):
@@ -45,7 +49,7 @@ class Plant(Thermostat):
             self.on_mode(hvac_mode)
         if self.gate and hvac_mode != "off":
             self.gate.set()
-            await asyncio.Event().wait()
+            await (self.proceed or asyncio.Event()).wait()
 
     async def async_set_temperature(self, **kwargs):
         if self.hvac_mode not in ("heat", "cool"):
@@ -53,6 +57,9 @@ class Plant(Thermostat):
         self.commands.append(("target", kwargs["temperature"]))
         if self.fail_target:
             raise HomeAssistantError("failed to set target")
+        if self.delay:
+            self.delay.set()
+            return
         self._attr_native_target_temperature = kwargs["temperature"]
         self.async_write_ha_state()
 
@@ -62,7 +69,7 @@ class TestHvacZone(CoreCase):
         self.set(eid, str(reading), {"device_class": "temperature", "unit_of_measurement": "°F"})
 
     async def setup_zone(self, *, mode=HVACMode.OFF, strategy="forced", bind=False, arm_old=False,
-                         scheduled=False, priority_temp=69, other_temp=71, vent=False):
+                         scheduled=False, priority_temp=69, other_temp=71, vent=False, helper=None):
         self.assertTrue(await async_setup_component(self.hass, "climate", {}))
         self.plant = Plant(mode)
         await self.hass.data[DATA_COMPONENT].async_add_entities([self.plant])
@@ -77,6 +84,8 @@ class TestHvacZone(CoreCase):
             self.record("cover", ["set_cover_position", "close_cover"])
             opts["covers"] = {"vent": "cover.register"}
         comfort = {"temperature": [FIRST], "low": 70, "high": 72}
+        if helper:
+            comfort["climate_enabled"] = helper
         if bind or vent:
             comfort["thermostat"] = THERMO
         self.first = await self.add_room("Studio", {**opts, "comfort": comfort})
@@ -177,6 +186,190 @@ class TestHvacZone(CoreCase):
         await self.advance(181)
         self.assertTrue(self.hass.states.is_state(THERMO, "off"))
         self.assertIsNone(ir.async_get(self.hass).async_get_issue("home_aware", f"zone_{THERMO}"))
+
+    async def test_no_heat_when_no_recovery_journal_can_be_read_back(self):
+        zone = await self.setup_zone()
+        await self.enable(zone, SCOPE)
+        with patch.object(zone.store, "_read_only", True):
+            await self.advance(181)
+        self.assertFalse(zone.enabled)
+        self.assertNotIn(("mode", "heat"), self.plant.commands)
+        self.assertNotIn(("target", 78), self.plant.commands)
+
+    async def test_late_setpoint_ack_cannot_survive_disable(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT)
+        self.plant.delay = asyncio.Event()
+        await self.enable(zone, SCOPE)
+        self.clock += 181
+        zone.tick(None)
+        await asyncio.wait_for(self.plant.delay.wait(), 3)
+        disabling = asyncio.create_task(zone.enable(SCOPE, False))
+        await asyncio.sleep(0)
+        self.plant.delay = None
+        self.plant._attr_native_target_temperature = 78
+        self.plant.async_write_ha_state()
+        await asyncio.wait_for(disabling, 3)
+        await self.settle()
+        self.assertEqual(self.plant.commands, [("target", 78), ("target", 70)])
+        self.assertFalse(zone.enabled)
+
+    async def test_limit_interrupts_unconfirmed_setpoint(self):
+        zone = await self.setup_zone()
+        self.plant.delay = asyncio.Event()
+        await self.enable(zone, SCOPE)
+        self.clock += 181
+        zone.tick(None)
+        await asyncio.wait_for(self.plant.delay.wait(), 3)
+        self.sample(SECOND, 80)
+        await asyncio.wait_for(self.settle(), 3)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.assertFalse(zone.enabled)
+
+    async def test_unavailable_on_remove_recovers_only_its_last_owned_state(self):
+        zone = await self.setup_zone()
+        await self.start_heat()
+        self.set(THERMO, "unavailable")
+        await self.settle()
+        self.assertTrue(zone.shared.get("fault"))
+        await self.hass.config_entries.async_remove(zone.entry.entry_id)
+        await self.settle()
+        self.assertIn("recovery", zone.shared)
+        self.plant.async_write_ha_state()
+        await self.settle()
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.assertNotIn("recovery", zone.shared)
+        self.assertFalse(zone.manager.claimed(THERMO))
+
+    async def test_unauthorized_control_does_not_abandon_forced_cycle(self):
+        zone = await self.setup_zone()
+        await self.start_heat()
+        await self.hass.auth.async_create_user("Owner")
+        guest = await self.hass.auth.async_create_user("Observer", group_ids=[GROUP_ID_READ_ONLY])
+        with self.assertRaises(Unauthorized):
+            await self.hass.services.async_call("climate", "set_temperature",
+                {"entity_id": THERMO, "temperature": 69}, blocking=True, context=Context(user_id=guest.id))
+        await self.settle()
+        self.assertNotIn("hold", zone.saved)
+        await zone.enable(SCOPE, False)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+
+    async def test_all_target_manual_off_and_exclusion(self):
+        zone = await self.setup_zone()
+        await self.enable(zone, SCOPE)
+        for target, expected in (({"entity_id": "all", "exclude": {"entity_id": THERMO}}, False),
+                                 ({"entity_id": "all"}, True)):
+            await self.hass.services.async_call("climate", "set_hvac_mode", {**target, "hvac_mode": "off"},
+                                                blocking=True)
+            await self.settle()
+            self.assertEqual(bool(zone.saved.get("hold")), expected)
+        await self.advance(181)
+        self.assertFalse(any(mode == "heat" for _, mode in self.plant.commands))
+
+    async def test_hard_stop_outranks_a_missing_reading_and_blocks_unsafe_restore(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT)
+        await self.enable(zone, SCOPE)
+        await self.advance(181)
+        self.sample(FIRST, "unavailable")
+        self.sample(SECOND, 80)
+        await self.settle()
+        self.assertEqual(self.plant.commands, [("target", 78), ("mode", "off")])
+        await zone.enable(SCOPE, False)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+
+    async def test_reverse_handoff_cannot_restart_compressor_immediately(self):
+        zone = await self.setup_zone(mode=HVACMode.COOL)
+        await self.enable(zone, SCOPE)
+        await self.advance(181)
+        self.assertEqual(self.plant.commands, [("mode", "off")])
+        await self.advance(30)
+        await self.advance(570)
+        self.assertEqual(self.plant.commands[-1], ("target", 78))
+        await zone.enable(SCOPE, False)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.assertNotIn(("mode", "cool"), self.plant.commands)
+
+    async def test_legacy_offset_does_not_become_a_zone_baseline(self):
+        self.assertTrue(await async_setup_component(self.hass, "climate", {}))
+        self.plant = Plant(HVACMode.HEAT)
+        await self.hass.data[DATA_COMPONENT].async_add_entities([self.plant])
+        self.set("binary_sensor.activity", "on")
+        self.sample(FIRST, 60)
+        room = await self.add_room("Annex", {"presence": ["binary_sensor.activity"],
+            "comfort": {"temperature": [FIRST], "thermostat": THERMO}})
+        await self.enable(room, "climate")
+        room.tick(None)
+        await self.settle()
+        self.assertEqual(self.plant.commands, [("target", 73)])
+        zone = await self.add_zone("Main", THERMO, [room], room)
+        await self.enable(zone, SCOPE)
+        self.assertEqual(zone.decisions[SCOPE][1]["baseline"], 70)
+        self.assertFalse(room.active["climate"])
+
+    async def test_manual_decision_during_switch_driven_restore_wins(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT)
+        await self.enable(zone, SCOPE)
+        await self.advance(181)
+        self.sample(FIRST, 73)
+        await self.settle()
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.plant.gate, self.plant.proceed = asyncio.Event(), asyncio.Event()
+        disabling = asyncio.create_task(zone.enable(SCOPE, False))
+        await asyncio.wait_for(self.plant.gate.wait(), 3)
+        await self.hass.services.async_call("climate", "set_temperature", {"entity_id": THERMO, "temperature": 71},
+                                            blocking=True)
+        await asyncio.sleep(0)
+        self.plant.proceed.set()
+        await asyncio.wait_for(disabling, 3)
+        await self.settle()
+        self.assertEqual(self.plant.commands[-1], ("target", 71))
+        self.assertNotIn(("target", 70), self.plant.commands)
+        self.assertIn("hold", zone.saved)
+
+    async def test_vacant_vent_does_not_bypass_disabled_helper(self):
+        self.set("input_boolean.allow", "off")
+        zone = await self.setup_zone(mode=HVACMode.HEAT, strategy="gentle", vent=True, helper="input_boolean.allow")
+        await self.enable(self.first, "vent")
+        await self.enable(zone, SCOPE)
+        self.plant._attr_hvac_action = "heating"
+        self.plant.async_write_ha_state()
+        self.first.tick(None)
+        await self.settle()
+        self.assertFalse(self.calls)
+        self.assertFalse(self.plant.commands)
+        self.assertEqual(zone.decisions[SCOPE][1]["reason"], "disabled_by_helper")
+
+    async def test_an_existing_preset_blocks_takeover(self):
+        zone = await self.setup_zone(mode=HVACMode.HEAT)
+        attrs = self.hass.states.get(THERMO).attributes
+        self.set(THERMO, "heat", {**attrs, "preset_mode": "away"})
+        await self.settle()
+        zone.resume()
+        await self.enable(zone, SCOPE)
+        await self.advance(181)
+        self.assertEqual(zone.decisions[SCOPE][1]["reason"], "active_preset")
+        self.assertFalse(self.plant.commands)
+
+    async def test_rest_begins_at_confirmed_off(self):
+        zone = await self.setup_zone()
+        await self.start_heat()
+        def lag(mode):
+            if mode == "off":
+                self.clock += 120
+        self.plant.on_mode = lag
+        self.sample(FIRST, 74)
+        await self.settle()
+        await self.advance(30)
+        await self.advance(480)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        await self.advance(90)
+        self.assertEqual(self.plant.commands[-2:], [("mode", "cool"), ("target", 65)])
+
+    async def test_shutdown_returns_a_forced_target_to_the_hardware_owner(self):
+        zone = await self.setup_zone()
+        await self.start_heat()
+        await zone.shutdown(None)
+        self.assertEqual(self.plant.commands[-1], ("mode", "off"))
+        self.assertNotIn("snapshot", zone.saved)
 
     async def test_unacknowledged_mode_never_writes_target(self):
         zone = await self.setup_zone()

@@ -120,6 +120,12 @@ def plan_force(cfg: dict, rooms: list[Demand], memory: dict, now: float) -> tupl
         want = "heat" if at_floor else "cool"
     elif temp < low or temp > high:
         want = "heat" if temp < low else "cool"
+        # A small overshoot after shutdown is not a reason to run the
+        # opposite equipment. Hard room limits above still take precedence.
+        if action == "off" and memory.get("last_direction") not in (None, want):
+            margin = RECOVERY_MARGIN[unit]
+            if (want == "heat" and temp > low - margin) or (want == "cool" and temp < high + margin):
+                return clear("coasting")
     else:
         return clear("in_band")
 

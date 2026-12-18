@@ -1,6 +1,7 @@
 """Room evidence, sleep and stay gates at explicit local dates."""
 
 from datetime import date, datetime
+import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -179,6 +180,65 @@ class TestAwareness(unittest.TestCase):
         self.assertTrue(self.awareness.eligible(WAKE))
         self.at("2026-03-08T08:00:00-05:00")
         self.assertFalse(self.awareness.night())
+
+    def test_both_bed_sides_protect_sleep_after_end_until_each_side_clears(self):
+        other = "binary_sensor.second_side"
+        self.at("2026-03-08T07:59:00-05:00")
+        self.start(bedtime="21:00:00", night_end="08:00:00", bedtime_when=STAY, morning_when=PRIOR,
+                   sleep=[BED, other])
+        self.change(STAY, "off")
+        self.change(PRIOR, "on")
+        self.change(BED, "on")
+        self.change(other, "on")
+        self.change(LIGHT, "off", **MODES)
+        self.change("sun.sun", "above_horizon", elevation=30)
+        self.assertTrue(self.awareness.sleeping())
+        self.at("2026-03-08T08:00:00-05:00")
+        self.awareness.tick()
+        self.assertFalse(self.awareness.night())
+        self.assertEqual(self.entry(), ("sleep_or_unknown", None))
+        self.change(BED, "off")
+        self.room.saved = json.loads(json.dumps(self.room.saved))
+        self.start()
+        self.assertTrue(self.awareness.sleeping())
+        self.change(other, "unavailable")
+        self.assertIsNone(self.awareness.sleeping())
+        self.change(other, "on")
+        self.assertTrue(self.awareness.sleeping())
+        self.change(other, "off")
+        self.change(other, "on")
+        self.start()
+        self.assertFalse(self.awareness.sleeping())
+        self.assertEqual(self.entry()[1].data["brightness_pct"], 100)
+
+    def test_sound_confirmed_before_midnight_survives_restart_after_window(self):
+        self.start(bedtime="20:00:00", night_end="08:00:00", bedtime_when=STAY, sleep_source=PLAYER)
+        self.change(STAY, "on")
+        self.change(PLAYER, "playing", current_favorite_name="Hush")
+        self.at("2026-03-08T00:00:00-06:00")
+        self.change(STAY, "off")
+        self.assertTrue(self.awareness.sleeping())
+        self.room.saved = json.loads(json.dumps(self.room.saved))
+        self.at("2026-03-08T08:01:00-05:00")
+        self.start()
+        self.assertTrue(self.awareness.sleeping())
+        self.change(PLAYER, "playing", current_favorite_name="Music")
+        self.assertFalse(self.awareness.sleeping())
+        self.change(PLAYER, "playing", current_favorite_name="Hush")
+        self.assertFalse(self.awareness.sleeping())
+
+    def test_absent_night_cannot_start_sleep_protection(self):
+        self.at("2026-03-08T07:59:00-05:00")
+        self.start(bedtime="21:00:00", night_end="08:00:00", bedtime_when=STAY, morning_when=PRIOR,
+                   sleep=[BED], sleep_source=PLAYER)
+        self.change(STAY, "off")
+        self.change(PRIOR, "off")
+        self.change(BED, "on")
+        self.change(PLAYER, "playing", current_favorite_name="Hush")
+        self.assertFalse(self.awareness.sleeping())
+        self.at("2026-03-08T08:00:00-05:00")
+        self.awareness.tick()
+        self.assertFalse(self.awareness.sleeping())
 
     def test_legacy_room_and_non_wrapping_window(self):
         self.start(sleep=[BED])

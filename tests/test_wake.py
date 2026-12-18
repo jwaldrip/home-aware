@@ -292,6 +292,123 @@ class TestWake(CoreCase):
         self.assertFalse(self.calls)
         self.assertFalse(room.wake.suppress_lighting())
 
+    async def test_cancelled_appointment_without_entity_change_blocks_due_ramp_and_alarm(self):
+        other = CalendarEvent(at("07:00"), at("07:30"), "Unrelated")
+        calendar = Calendar("Office", [other, CalendarEvent(at("08:00"), at("09:00"), "Review")])
+        await self.calendars(calendar)
+        room = await self.room({"label": "Work", "calendar": calendar.entity_id, "match": "Review",
+                                "ready_minutes": 90}, lights=[LIGHT], minutes=2)
+        await self.enable(room, "alarm")
+        await self.enable(room, "wake")
+        await self.tick(room, "06:20")
+        self.assertEqual(room.wake.next_wake, at("06:30"))
+        calendar.events = [other]
+        await self.tick(room, "06:28")
+        self.assertEqual(len(calendar.queries), 3)
+        self.assertIsNone(room.wake.next_wake)
+        await self.tick(room, "06:30")
+        self.assertFalse(self.calls)
+        self.assertFalse(room.saved.get("wake_ledger"))
+
+    async def test_alarm_refresh_after_ramp_and_bounded_fallback_on_failure(self):
+        calendar = Calendar("Meetings", [CalendarEvent(at("08:00"), at("09:00"), "Review")])
+        await self.calendars(calendar)
+        room = await self.room({"label": "Work", "calendar": calendar.entity_id, "ready_minutes": 90,
+                                "fallback": "06:35"}, minutes=2, lights=[LIGHT])
+        await self.enable(room, "wake")
+        await self.enable(room, "alarm")
+        await self.tick(room, "06:20")
+        await self.tick(room, "06:28")
+        self.assertEqual([c.domain for c in self.calls], ["light"])
+        calendar.events = None
+        await self.tick(room, "06:30")
+        self.assertEqual([c.domain for c in self.calls], ["light"])
+        self.assertEqual(room.wake.next_wake, at("06:35"))
+        await self.tick(room, "06:35")
+        self.assertEqual(len(calendar.queries), 5)
+        self.assertEqual([c.domain for c in self.calls], ["light", "script"])
+        self.assertEqual(self.calls[-1].data["variables"]["wake_at"], at("06:35").isoformat())
+
+    async def test_unrelated_calendar_change_during_reservation_keeps_alarm(self):
+        calendar = Calendar("Later", [])
+        await self.calendars(calendar)
+        room = await self.room(FIXED, {"label": "Weekend", "calendar": calendar.entity_id, "days": ["sat"]})
+        await self.enable(room, "alarm")
+        await self.tick(room, "06:20")
+        save = room.store.async_save
+
+        async def invalidate(data):
+            self.set(calendar.entity_id, "on")
+            await save(data)
+
+        with patch.object(room.store, "async_save", invalidate):
+            await self.tick(room, "06:30")
+        await self.tick(room, "06:30:30")
+        self.assertEqual([c.domain for c in self.calls], ["script"])
+        self.assertEqual(len(calendar.queries), 3)
+
+    async def test_calendar_change_during_save_releases_unsent_reservation_across_reload(self):
+        calendar = Calendar("Work", [CalendarEvent(at("07:00"), at("08:00"), "Review")])
+        await self.calendars(calendar)
+        room = await self.room({"label": "Work", "calendar": calendar.entity_id, "ready_minutes": 30})
+        await self.enable(room, "alarm")
+        save = room.store.async_save
+
+        async def move(data):
+            calendar.events = [CalendarEvent(at("08:00"), at("09:00"), "Review")]
+            self.set(calendar.entity_id, "on")
+            await save(data)
+
+        with patch.object(room.store, "async_save", move):
+            await self.tick(room, "06:30")
+        self.assertFalse(self.calls)
+        await self.hass.config_entries.async_reload(room.entry.entry_id)
+        await self.settle()
+        reloaded = room.entry.runtime_data
+        self.assertEqual(reloaded.wake.next_wake, at("07:30"))
+        await self.tick(reloaded, "07:30")
+        self.assertEqual([c.domain for c in self.calls], ["script"])
+
+    async def test_restart_ranks_remaining_rows_and_later_events_in_the_same_row(self):
+        self.now = at("06:40").timestamp()
+        calendar = Calendar("Work", [CalendarEvent(at("07:00"), at("08:00"), "Early"),
+                                     CalendarEvent(at("07:40"), at("08:00"), "Later")])
+        await self.calendars(calendar)
+        room = await self.room(FIXED, {"label": "Second", "fallback": "07:00", "present": GUEST},
+                               {"label": "Work", "calendar": calendar.entity_id, "ready_minutes": 30})
+        self.assertEqual(room.wake.next_wake, at("07:00"))
+        await self.enable(room, "alarm")
+        self.set(GUEST, "not_home")
+        await self.settle()
+        self.assertEqual(room.wake.next_wake, at("07:10"))
+        await self.tick(room, "07:10")
+        self.assertEqual([c.data["variables"]["wake_at"] for c in self.calls], [at("07:10").isoformat()])
+
+    async def test_morning_gate_blocks_pre_midnight_ramp(self):
+        self.now = (at("23:40") - timedelta(days=1)).timestamp()
+        tonight, morning = "input_boolean.tonight", "input_boolean.stayed"
+        self.set(tonight, "on")
+        self.set(morning, "off")
+        room = await self.room({"label": "Shift", "fallback": "00:15", "earliest": "00:00", "days": ["mon"]},
+                               minutes=30, lights=[LIGHT], night={"bedtime_when": tonight, "morning_when": morning})
+        await self.enable(room, "wake")
+        await self.enable(room, "alarm")
+        self.assertEqual(room.wake.next_wake, at("00:15"))
+        self.assertEqual(room.wake.attributes["ramp_start"], at("00:00").isoformat())
+        self.now = (at("23:45") - timedelta(days=1)).timestamp()
+        room.tick(None)
+        await self.settle()
+        await self.tick(room, "00:00")
+        self.assertFalse(self.calls)
+        self.assertIsNone(room.wake.next_wake)
+        self.set(morning, "on")
+        await self.settle()
+        self.assertEqual([c.data["brightness_pct"] for c in self.calls], [1])
+        self.set(morning, "off")
+        await self.settle()
+        await self.tick(room, "00:15")
+        self.assertEqual([c.domain for c in self.calls], ["light"])
+
     async def test_reservation_must_reach_storage(self):
         room = await self.room(FIXED)
         await self.enable(room, "alarm")

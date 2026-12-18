@@ -16,11 +16,12 @@ def _clock(day, wall, zone):
 
 
 def calendar_starts(response, eid, rows, today, zone):
-    """Return the earliest matching start per profile and date, or its absence."""
+    """Keep matching starts in time order so an expired wake cannot hide the next one."""
     events = response[eid]["events"]
     if not isinstance(events, list):
         raise ValueError("invalid events")
     result = {}
+    skipped = {}
     days = (today, today + timedelta(days=1))
     for event in events:
         summary = event["summary"].casefold()
@@ -45,18 +46,20 @@ def calendar_starts(response, eid, rows, today, zone):
                 at = timed
                 if at is None:
                     if not (wall := row.get("all_day_start")):
-                        result.setdefault(key, ("untimed", None))
+                        skipped[key] = "untimed"
                         continue
                     if (at := _clock(day, wall, zone)) is None:
-                        result.setdefault(key, ("clock_gap", None))
+                        skipped[key] = "clock_gap"
                         continue
                 if at.time() < time.fromisoformat(row.get("earliest", "04:00:00")):
                     # Clamping to the lower bound would wake after the appointment.
-                    result.setdefault(key, ("too_early", None))
+                    skipped[key] = "too_early"
                     continue
-                current = result.get(key)
-                if not current or current[1] is None or at.timestamp() < current[1].timestamp():
-                    result[key] = ("event" if timed else "all_day", at)
+                result.setdefault(key, []).append(("event" if timed else "all_day", at))
+    for starts in result.values():
+        starts.sort(key=lambda source: source[1].timestamp())
+    for key, reason in skipped.items():
+        result.setdefault(key, [(reason, None)])
     return result
 
 

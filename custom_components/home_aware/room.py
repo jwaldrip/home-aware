@@ -55,6 +55,7 @@ class Room:
         self.decisions = {}
         self.cancels = []
         self.expected = {}
+        self.light_owner = {}
         self.jobs = {}
         self.before_outage = {}
         self.settling = {}
@@ -225,7 +226,10 @@ class Room:
         if (task := self.jobs.get(scope)) and task is not asyncio.current_task():
             task.cancel()
         for eid in self.scopes.get(scope, ()):
+            if eid in self.light_owner and self.light_owner[eid] != scope:
+                continue
             self.expected.pop(eid, None)
+            self.light_owner.pop(eid, None)
 
     def held(self, scope):
         if (hold := self.holds.get(scope)) is None:
@@ -453,6 +457,8 @@ class Room:
             self.zone.own_context = ctx.id
         for eid in plan.targets:
             self.expected[eid] = (ctx.id, now + (90 if scope in ("blind", "vent") else 15), plan)
+            if scope in (LIGHTING, "wake"):
+                self.light_owner[eid] = scope
         self.last[scope] = now
         if scope == LIGHTING:
             self.corrections.automatic(plan, self.awareness.night())

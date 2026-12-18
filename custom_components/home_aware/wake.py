@@ -88,6 +88,9 @@ class Wake:
         self.tick()
 
     def tick(self):
+        self._tick(frozenset())
+
+    def _tick(self, fresh):
         room = self.room
         if self._started is None or room.closed:
             return
@@ -101,10 +104,9 @@ class Wake:
         if self._reading or self._saving:
             return
         if self._dirty:
-            fetching, self._dirty = self._dirty, set()
-            self._reading = room.hass.async_create_task(self._refresh(fetching, window), eager_start=False)
+            self._reading = room.hass.async_create_task(self._refresh(window, fresh), eager_start=False)
             return
-        self._evaluate(now, *window)
+        self._evaluate(now, *window, fresh)
 
     async def _read(self, eid, today, zone):
         hass = self.room.hass
@@ -127,30 +129,39 @@ class Wake:
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
             return "malformed"
 
-    async def _refresh(self, fetching, window):
+    async def _fetch(self, window):
+        fetching, self._dirty = self._dirty, set()
+        results = await asyncio.gather(*(self._read(eid, *window) for eid in fetching))
+        if self._window == window:
+            self._sources.update(zip(fetching, results, strict=True))
+        return fetching
+
+    async def _refresh(self, window, fresh):
         try:
-            results = await asyncio.gather(*(self._read(eid, *window) for eid in fetching))
-            if self._window == window:
-                self._sources.update(zip(fetching, results, strict=True))
+            fetched = await self._fetch(window)
         finally:
             self._reading = None
         # A poll can itself change a calendar. Coalesce invalidations until the
         # next tick instead of driving an unbounded service-call loop.
         if not self._dirty:
-            self.tick()
+            self._tick(fresh | fetched)
 
-    def _pick(self, day, zone, details=None):
+    def _pick(self, day, zone, now, details=None):
         room = self.room
         stay = room.awareness.eligible(day)
         earliest = None
         for i, row in enumerate(self.rows):
             if eid := row.get("calendar"):
                 calendar = self._sources[eid]
-                source = ((calendar, None) if isinstance(calendar, str)
-                          else calendar.get((i, day), ("no_events", None)))
+                sources = ([(calendar, None)] if isinstance(calendar, str)
+                           else calendar.get((i, day), [("no_events", None)]))
             else:
-                source = ("fixed", None)
-            status, at = wake_time(room.hass, row, day, zone, stay, source)
+                sources = [("fixed", None)]
+            for source in sources:
+                status, at = wake_time(room.hass, row, day, zone, stay, source)
+                if at is None or (self._started <= at.timestamp() and now < at.timestamp() + DUE_SECONDS):
+                    break
+                status, at = "missed", None
             if details is not None:
                 details.append({"label": row["label"], "date": day.isoformat(), "status": status,
                                 "wake_at": at.isoformat() if at else None,
@@ -160,26 +171,35 @@ class Wake:
         return earliest
 
     def _current(self, slot):
-        local = local_time(self.room.hass, self.room.now())
+        now = self.room.now()
+        local = local_time(self.room.hass, now)
         return (self._window == (local.date(), local.tzinfo) and not self._dirty
-                and self._pick(slot.day, local.tzinfo) == slot)
+                and self._pick(slot.day, local.tzinfo, now) == slot)
+
+    def _ramp_start(self, slot):
+        start = slot.timestamp - self._duration
+        if self.room.cfg.get("morning_when"):
+            # Tomorrow's stay is a forecast. Its morning gate becomes authoritative
+            # only when that date starts, even for a ramp spanning midnight.
+            midnight = datetime.combine(slot.day, time.min, self._window[1])
+            start = max(start, midnight.timestamp())
+        return start
 
     def _due(self, start, now):
         return self._started <= start <= now < start + DUE_SECONDS
 
-    def _evaluate(self, now, today, zone):
+    def _evaluate(self, now, today, zone, fresh):
         room = self.room
         ledger = room.saved.get("wake_ledger", {})
         details = []
         slot = None
         for day in (today, today + timedelta(days=1)):
-            candidate = self._pick(day, zone, details)
-            if (not slot and candidate and self._started <= candidate.timestamp
-                    and now < candidate.timestamp + DUE_SECONDS and day != self._completed
+            candidate = self._pick(day, zone, now, details)
+            if (not slot and candidate and day != self._completed
                     and day.isoformat() > ledger.get("alarm", "")):
                 slot = candidate
         self.next_wake = local_time(room.hass, slot.timestamp) if slot else None
-        start = slot.timestamp - self._duration if slot else None
+        start = self._ramp_start(slot) if slot else None
         attrs = {"plans": details, "selected": self.rows[slot.index]["label"] if slot else None,
                  "ramp_start": local_time(room.hass, start).isoformat() if slot and room.bulbs else None}
         if attrs != self.attributes:
@@ -191,11 +211,20 @@ class Wake:
             return
         day = slot.day.isoformat()
         due = self._due(slot.timestamp, now)
+        start_due = ("wake" in room.scopes and self._due(start, now) and slot.day != self._skip_light
+                     and day > ledger.get("wake", ""))
+        # The calendar entity can still show the same unrelated next event after
+        # a cancellation. Refresh each winner once in this evaluation, even on
+        # fallback, and rank again before reserving anything.
+        eid = self.rows[slot.index].get("calendar")
+        if (start_due or due) and eid and eid not in fresh:
+            self._dirty.add(eid)
+            self._tick(fresh)
+            return
         claims = []
         if self._ramp:
             self._step(slot, now)
-        elif ("wake" in room.scopes and self._due(start, now) and slot.day != self._skip_light
-              and day > ledger.get("wake", "")):
+        elif start_due:
             self._skip_light = slot.day
             if action := self._light(slot, now, first=True):
                 if room.active.get("wake"):
@@ -211,8 +240,9 @@ class Wake:
                 else:
                     room.submit("alarm", self._alarm(slot), "wake_time")
         if claims:
+            previous = {scope: ledger.get(scope) for scope in claims}
             room.saved.setdefault("wake_ledger", {}).update(dict.fromkeys(claims, day))
-            self._saving = room.hass.async_create_task(self._reserve(slot, claims), eager_start=False)
+            self._saving = room.hass.async_create_task(self._reserve(slot, previous), eager_start=False)
 
     async def _reserve(self, slot, claims):
         room = self.room
@@ -224,6 +254,22 @@ class Wake:
             saved = await reader.async_load()
             if not saved or any(saved.get("wake_ledger", {}).get(k) != slot.day.isoformat() for k in claims):
                 raise HomeAssistantError("Could not persist wake reservation")
+            if self._dirty and self._started is not None and not room.closed:
+                await self._fetch(self._window)
+            if self._started is None or room.closed or not self._current(slot):
+                # No call has been submitted. Release only these reservations,
+                # keeping any previous date and any intervening manual takeover.
+                for scope, previous in claims.items():
+                    if previous is None:
+                        room.saved["wake_ledger"].pop(scope)
+                    else:
+                        room.saved["wake_ledger"][scope] = previous
+                if "wake" in claims and self._ramp == slot:
+                    self._ramp = self._skip_light = None
+                if "alarm" in claims:
+                    self._completed = None
+                await room.store.async_save(room.saved)
+                return
         except (HomeAssistantError, OSError):
             for scope in claims:
                 room.report(scope, "blocked", reason="wake_storage")
@@ -232,13 +278,9 @@ class Wake:
             return
         finally:
             self._saving = None
-        if self._started is None or room.closed or not self._current(slot):
-            if "wake" in claims:
-                self.manual()
-            return
         now = room.now()
         if "wake" in claims and self._ramp:
-            if self._due(slot.timestamp - self._duration, now):
+            if self._due(self._ramp_start(slot), now):
                 self._step(slot, now)
             else:
                 self.manual()
@@ -268,7 +310,8 @@ class Wake:
         if reason:
             room.report("wake", "blocked", reason=reason)
             return None
-        progress = 1 - max(0, slot.timestamp - now) / self._duration if self._duration else 1
+        duration = slot.timestamp - self._ramp_start(slot)
+        progress = 1 - max(0, slot.timestamp - now) / duration if duration else 1
         brightness = 1 + int((room.cfg.get("wake_brightness", 50) - 1) * progress)
         data = light_data(room.hass, room.bulbs, brightness, room.cfg["night_kelvin"])
         return Action("light.turn_on", room.bulbs, data)

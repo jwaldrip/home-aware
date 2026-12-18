@@ -2,14 +2,20 @@
 
 import asyncio
 from dataclasses import dataclass
+from datetime import timedelta
+from time import time
 
 from homeassistant.components.climate import DATA_COMPONENT, ClimateEntityFeature
-from homeassistant.core import Context, State
+from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.core import Context, State, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
-from .common import valid, value
+from .common import authorized_thermostat_call, changes_thermostat, valid, value
+from .const import DOMAIN
 from .measurements import convert
 
 ACK_SECONDS = 180
@@ -70,11 +76,89 @@ def matches(command, state):
     return value(state.attributes.get("temperature")) in (command["target"], command["shown"])
 
 
+class Recovery:
+    """Retain an unfinished safety stop even if the zone entry was removed."""
+
+    def __init__(self, manager, eid):
+        self.manager, self.eid = manager, eid
+        self.hass = manager.hass
+        self.shared = manager.data[eid]
+        self.attempt = 0
+        self.task = None
+        self.context = Context()
+        self.listeners = (
+            async_track_state_change_event(self.hass, (eid,), self.schedule),
+            async_track_time_interval(self.hass, self.schedule, timedelta(seconds=180)),
+            self.hass.bus.async_listen(EVENT_CALL_SERVICE, self.called),
+        )
+        self.hass.loop.call_soon(self.schedule, None)
+
+    async def called(self, event):
+        if (event.context.id != self.context.id and changes_thermostat(event.data)
+                and await authorized_thermostat_call(self.hass, event, self.eid)):
+            self.finish()
+
+    def finish(self):
+        if self.manager.recoveries.pop(self.eid, None) is not self:
+            return
+        for cancel in self.listeners:
+            cancel()
+        if self.task and self.task is not asyncio.current_task():
+            self.task.cancel()
+        self.shared.pop("fault", None)
+        self.shared.pop("recovery", None)
+        self.manager.save()
+        ir.async_delete_issue(self.hass, DOMAIN, f"zone_{self.eid}")
+        if zone := self.manager.controllers.get(self.eid):
+            zone.clear_fault()
+            zone.schedule()
+
+    @callback
+    def schedule(self, _event):
+        record = self.shared.get("recovery")
+        state = self.hass.states.get(self.eid)
+        if not record or not valid(state) or state.attributes.get("restored"):
+            return
+        if (state.state == "off" or
+                (signature(state) != record["observed"] and not (
+                    record.get("pending") and matches(record["pending"], state)))):
+            # A different state is a new owner's decision, not a retry target.
+            self.finish()
+            return
+        if time() - self.attempt >= 180 and (not self.task or self.task.done()):
+            self.attempt = time()
+            self.task = self.hass.async_create_task(self.recover(record), eager_start=False)
+
+    async def recover(self, record):
+        if self.manager.recoveries.get(self.eid) is not self:
+            return
+        service, args = "set_hvac_mode", {"hvac_mode": "off"}
+        if record["strategy"] == "gentle":
+            device = read_device(self.hass, self.eid, time())
+            snapshot = record["snapshot"]
+            if device is None or device.state.state != snapshot["mode"]:
+                return
+            target = convert(snapshot["target"], snapshot["unit"], self.hass.config.units.temperature_unit)
+            if target == device.actual:
+                self.finish()
+                return
+            service, args = "set_temperature", {"temperature": target}
+        self.context = Context()
+        try:
+            async with asyncio.timeout(30):
+                await self.hass.services.async_call("climate", service, {"entity_id": self.eid, **args},
+                                                    blocking=True, context=self.context)
+        except (HomeAssistantError, TimeoutError, OSError):
+            return  # The persistent repair remains open until verified by state.
+        self.schedule(None)
+
+
 class Actuator:
     def __init__(self, zone):
         self.zone = zone
         self.context = None
         self.response = asyncio.Event()
+        self.dispatched = False
 
     def observe(self, old, new):
         """Accept mode or target readback, never use sticky context as sole evidence."""
@@ -105,6 +189,7 @@ class Actuator:
                 raise HandoffError("unsupported_target")
             pending.update(target=target, shown=display_temp(hass, target, hass.config.units.temperature_unit,
                                                            device.precision))
+        self.dispatched = False
         zone.saved["pending"] = pending
         await zone.persist()
         if not releasing and mode != "off":
@@ -124,6 +209,7 @@ class Actuator:
         context = Context()
         self.context = context.id
         self.response.clear()
+        self.dispatched = True
         async with asyncio.timeout(30):
             await hass.services.async_call("climate", service, {"entity_id": [eid], **args},
                                            blocking=True, context=context)
@@ -135,6 +221,7 @@ class Actuator:
             raise HandoffError("preempted")
         if not matches(pending, state):
             raise HandoffError("unconfirmed_command")
+        self.dispatched = False
         zone.saved["observed"] = signature(state)
         zone.saved.pop("pending", None)
         await zone.persist()

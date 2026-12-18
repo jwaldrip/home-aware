@@ -63,10 +63,36 @@ class TestRoomRoutinesInCore(CoreCase):
         self.set(tonight, "off")
         self.set(morning, "on")
         self.assertTrue(study.awareness.night())
+        await self.settle()
         self.clock += 2 * 3600
         self.assertFalse(study.awareness.night())
+        self.assertTrue(study.awareness.sleeping())
+        self.set(single, "off")
+        await self.settle()
         self.assertFalse(study.awareness.sleeping())
         self.assertFalse(self.calls)
+
+    async def test_disabled_ramp_does_not_forget_an_ordinary_light_change(self):
+        self.set(MOTION, "off")
+        self.set(LIGHT, "off", MODES)
+        room = await self.add_room("Desk", {"presence": [MOTION], "lights": [LIGHT],
+            "wake": {"plans": [{"label": "Personal plan", "fallback": "06:01"},
+                               {"label": "Hidden appointment", "fallback": "08:02"}]}})
+        sensor = self.hass.states.get(self.entity(room, "sensor", "next_wake"))
+        self.assertEqual(sensor.attributes["schedule_status"], "scheduled")
+        self.assertNotIn("plans", sensor.attributes)
+        self.assertNotIn("Hidden appointment", str(sensor.attributes))
+        self.assertNotIn("08:02", str(sensor.attributes))
+        await self.enable(room, "lighting")
+        await self.enable(room, "wake")
+        self.set(MOTION, "on")
+        await self.settle()
+        await room.enable("wake", False)
+        self.set(LIGHT, "on", {**MODES, "brightness": 255, "color_temp_kelvin": 4500},
+                 context=self.calls[-1].context)
+        await self.settle()
+        self.assertFalse(room.held("lighting"))
+        self.assertEqual(len(self.calls), 1)
 
     async def test_contact_pulses_and_appliance_only_extends_recent_use(self):
         door, appliance = "binary_sensor.cabinet", "input_boolean.task"
