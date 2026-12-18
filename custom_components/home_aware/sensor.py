@@ -3,7 +3,7 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 
 from .entity import RoomEntity
-from .measurements import METRICS
+from .measurements import METRICS, convert
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -24,11 +24,14 @@ class Measurement(RoomEntity, SensorEntity):
         self.metric = metric
         cls, unit, *_ = METRICS[metric]
         self._attr_device_class = SensorDeviceClass(cls)
-        self._attr_native_unit_of_measurement = unit or room.hass.config.units.temperature_unit
+        self._attr_native_unit_of_measurement = unit or "°C"
 
     @property
     def native_value(self):
-        return self.room.metrics[self.metric]
+        reading = self.room.metrics[self.metric]
+        if self.metric == "temperature":
+            return convert(reading, self.room.metric_unit, "°C")
+        return reading
 
 
 class Advisory(RoomEntity, SensorEntity):

@@ -1,12 +1,14 @@
 """One setpoint owner and one persistent baseline per physical thermostat."""
 
+from homeassistant.components.climate import DATA_COMPONENT
 from homeassistant.core import callback
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.temperature import display_temp
 
 from .climate_policy import Demand, plan_climate
 from .common import valid, value
 from .const import DOMAIN
-from .measurements import read_band
+from .measurements import convert, read_band
 
 CLIMATE = "climate"
 
@@ -51,32 +53,40 @@ class Zone:
 
     def override(self, source):
         self.data.pop("expected", None)
-        self.data.pop("base", None)
+        if source not in ("service_failed", "unconfirmed_setpoint"):
+            self.data.pop("base", None)
         self.owner.save()
         for room in self.rooms:
             room.pause(CLIMATE, source)
+
+    def acknowledge(self, state, target):
+        d = self.data
+        if ("expected" not in d or state.state != d["mode"] or target is None
+                or target not in (d["expected"], d["display"])):
+            return False
+        d["observed"] = target
+        d["preset"] = state.attributes.get("preset_mode")
+        del d["expected"]
+        self.owner.save()
+        return True
 
     def observe(self, old, new):
         if not valid(old) or not valid(new):
             return
         target = value(new.attributes.get("temperature"))
-        if new.state == old.state and target == value(old.attributes.get("temperature")):
+        preset_changed = new.attributes.get("preset_mode") != old.attributes.get("preset_mode")
+        if new.state == old.state and target == value(old.attributes.get("temperature")) and not preset_changed:
             return
-        if (new.state == self.data.get("mode") and target is not None
-                and target == self.data.get("expected")):
-            self.data["observed"] = target
-            self.data.pop("expected", None)
-            self.owner.save()
-        else:
+        if not self.acknowledge(new, target):
             self.override(self.eid)
 
     @staticmethod
-    def demand(room):
+    def demand(room, requesting):
         cfg, hass = room.cfg, room.hass
         low, high = read_band(hass, cfg, False)
         sleep_low, sleep_high = read_band(hass, cfg, True)
         return Demand(room.area, room.metrics.get("temperature"), low, high, room.occupied,
-                      room.signal("sleep"), sleep_low, sleep_high)
+                      room.signal("sleep"), sleep_low, sleep_high, requesting)
 
     @callback
     def evaluate(self):
@@ -102,37 +112,49 @@ class Zone:
             return
         d = self.data
         unit = str(hass.config.units.temperature_unit)
-        if d.get("expected") is not None:
-            if state.state == d["mode"] and current == d["expected"]:
-                d["observed"] = d.pop("expected")
-                self.owner.save()
-            elif now - d["last"] < 180:
+        component = hass.data.get(DATA_COMPONENT)
+        entity = component.get_entity(self.eid) if component else None
+        if entity is None or entity.native_temperature_unit not in ("°C", "°F"):
+            explain("unknown_thermostat_grid")
+            return
+        native = entity.native_temperature_unit
+        actual = convert(value(entity.native_target_temperature), native, unit)
+        if actual is None or display_temp(hass, actual, unit, entity.precision) != current:
+            explain("inconsistent_thermostat")
+            return
+        if "expected" in d and not self.acknowledge(state, current):
+            if now - d["last"] < 180:
                 explain("awaiting_thermostat")
                 return
-            else:
-                self.override("unconfirmed_setpoint")
-                return
-        if "base" in d and (d["mode"] != state.state or d["unit"] != unit or d["observed"] != current):
+            self.override("unconfirmed_setpoint")
+            return
+        preset = state.attributes.get("preset_mode")
+        if "base" in d and (d["mode"] != state.state or d["unit"] != unit
+                            or d["observed"] != current or d["preset"] != preset):
             self.override("setpoint_changed")
             return
         if "base" not in d:
-            d.update(base=current, observed=current, mode=state.state, unit=unit)
+            d.update(base=actual, observed=current, mode=state.state, unit=unit, preset=preset)
             self.owner.save()
         enabled = [r for r in active if not r.cfg.get("climate_enabled")
                    or hass.states.is_state(r.cfg["climate_enabled"], "on")]
         if active and not enabled:
             explain("disabled_by_helper")
             return
-        if any(r.held(CLIMATE) for r in active):
+        if any(r.held(CLIMATE) for r in rooms):
             explain("shared_thermostat_held")
             return
-        if any(CLIMATE in r.busy for r in rooms):
+        if any(CLIMATE in r.jobs for r in rooms):
             return
         chosen = enabled or rooms
-        for room in chosen:
+        for room in rooms:
             room.read_metrics()
-        reason, plan = plan_climate(state, [self.demand(room) for room in chosen], d["base"], unit)
-        detail = {"reason": reason, "baseline": d["base"], "rooms": [r.area for r in chosen]}
+        demands = [self.demand(room, room in chosen) for room in rooms]
+        reason, plan = plan_climate(state, demands, d["base"], unit,
+                                    native_grid=(native, entity.min_temp, entity.max_temp))
+        if plan and display_temp(hass, plan.data["temperature"], unit, entity.precision) == current:
+            reason, plan = "steady", None
+        detail = {"reason": reason, "baseline": d["base"], "rooms": [r.area for r in rooms]}
         if plan:
             detail["parameters"] = plan.data
         writes = [t for t in d.get("writes", []) if now - t < 86400]
@@ -149,6 +171,8 @@ class Zone:
         if not plan or not enabled or waiting:
             return
         writer = enabled[0]
-        d.update(expected=plan.data["temperature"], last=now, writes=[*writes, now])
+        target = plan.data["temperature"]
+        d.update(expected=target, display=display_temp(hass, target, unit, entity.precision),
+                 last=now, writes=[*writes, now])
         self.owner.save()
         writer.submit(CLIMATE, plan, reason)

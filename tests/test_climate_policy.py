@@ -19,6 +19,7 @@ def thermostat(mode="heat", **attributes):
     return State("climate.hall", mode, {
         "supported_features": ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.FAN_MODE,
         "temperature": 70, "current_temperature": 70, "min_temp": 45, "max_temp": 95,
+        "target_temp_step": 0.5 if attributes.get("temperature_unit") == "°C" else 1,
         **attributes,
     })
 

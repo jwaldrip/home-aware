@@ -18,6 +18,7 @@ def room_schema(hass, options):
         vol.Optional("sleep"): entities(["binary_sensor", "input_boolean", "switch"]),
         vol.Optional("lights"): entities("light"),
         vol.Optional("buttons"): entities("event"),
+        vol.Optional("scenes"): entities("scene"),
         vol.Optional("protected"): entities(["light", "switch"]),
         vol.Optional("illuminance"): entities("sensor", device_class="illuminance"),
     }

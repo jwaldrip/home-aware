@@ -11,7 +11,7 @@ def leaves(hass: HomeAssistant, ids, protected=()) -> tuple[str, ...]:
     result = {}
 
     def visit(eid, path):
-        if eid in path or len(path) > 8 or not eid.startswith("light."):
+        if not isinstance(eid, str) or eid in path or len(path) > 8 or not eid.startswith("light."):
             raise ValueError("invalid_group")
         if eid in protected:
             raise ValueError("protected_light")
@@ -25,6 +25,8 @@ def leaves(hass: HomeAssistant, ids, protected=()) -> tuple[str, ...]:
             for member in members:
                 visit(member, path | {eid})
         else:
+            if state.attributes.get("is_hue_group") or state.attributes.get("hue_type") in ("room", "zone"):
+                raise ValueError("invalid_group")
             if not set(state.attributes.get("supported_color_modes") or ()) - {"onoff", "unknown"}:
                 raise ValueError("power_relay")
             result[eid] = None

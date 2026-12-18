@@ -1,6 +1,6 @@
 """Collect independent room proposals without giving policies service access."""
 
-from .air import advisories, plan_fan, plan_humidity, plan_purifier
+from .air import plan_fan, plan_humidity, plan_purifier
 from .common import valid, value
 from .covers import plan_blind, plan_vent
 from .forms import ACTUATORS
@@ -14,9 +14,8 @@ def evaluate(room):
     sleeping = room.signal("sleep")
     temp = readings.get("temperature")
     limits = read_band(hass, cfg, sleeping)
-    room.advice = advisories(readings.get("co2"), readings.get("voc"), cfg["co2_limit"], cfg["voc_limit"])
     for scope in ACTUATORS:
-        if scope not in room.scopes or room.held(scope) or scope in room.busy:
+        if scope not in room.scopes or room.held(scope) or scope in room.jobs:
             continue
         target = hass.states.get(cfg[scope])
         if not valid(target) or target.attributes.get("entity_id") is not None:
@@ -34,7 +33,7 @@ def evaluate(room):
             reason, plan = plan_blind(target, temp, limits, elevation, sleeping, cfg["shade_position"])
         else:
             reason, plan = plan_vent(target, temp, limits, hass.states.get(cfg["thermostat"]),
-                                     sleeping is True or room.occupied is True)
+                                     room.occupied, sleeping, room.now())
         if plan is None:
             room.report(scope, "idle", reason=reason)
         else:

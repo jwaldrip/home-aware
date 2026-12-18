@@ -36,13 +36,16 @@ def plan_blind(state, temp, limits, elevation, sleeping, shade):
     return "steady", None
 
 
-def plan_vent(state, temp, limits, thermostat, occupied):
+def plan_vent(state, temp, limits, thermostat, occupied, sleeping, now):
     pos = position(state, ("damper",))
     low, high = limits
     if pos is None or not valid(thermostat) or temp is None or low is None or high is None:
         return "missing_input_or_unsupported", None
-    action = thermostat.attributes.get("hvac_action")
-    if (occupied and pos < 100 and ((action == "heating" and temp < low)
-                                   or (action == "cooling" and temp > high))):
+    if sleeping is None or now - thermostat.last_reported.timestamp() > 3600:
+        return "unknown_sleep_or_stale_thermostat", None
+    mode = (thermostat.state, thermostat.attributes.get("hvac_action"))
+    if ((occupied or sleeping) and pos < 100
+            and ((mode == ("heat", "heating") and temp < low)
+                 or (mode == ("cool", "cooling") and temp > high))):
         return "open_for_demand", move(state, 100)
     return "no_matching_demand", None

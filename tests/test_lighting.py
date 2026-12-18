@@ -1,5 +1,9 @@
 """Exercise control ownership, recovery, adaptation, and the editable room flow."""
 
+import asyncio
+
+from homeassistant.helpers import entity_registry as er
+
 from harness import CoreCase
 from test_entry import BUTTON, LIGHT, MODES, MOTION
 
@@ -40,6 +44,145 @@ class TestLighting(CoreCase):
         self.set(BUTTON, "2026-01-02T13:00:15Z", {"event_type": "initial_press"})
         await self.settle()
         self.assertTrue(room.held("lighting"))
+        self.assertFalse(self.calls)
+
+    async def test_queued_turn_on_yields_to_wall_press(self):
+        self.set(BUTTON, "unknown")
+        room = await self.room(buttons=[BUTTON])
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed(call):
+            started.set()
+            await release.wait()
+            self.calls.append(call)
+
+        self.hass.services.async_register("light", "turn_on", delayed)
+        self.set(MOTION, "on")
+        await asyncio.wait_for(started.wait(), 2)
+        self.set(BUTTON, "2026-01-02T13:00:15Z", {"event_type": "initial_press"})
+        await asyncio.sleep(0)
+        release.set()
+        await self.settle()
+        self.assertTrue(room.held("lighting"))
+        self.assertFalse(self.calls)
+        self.assertFalse(room.jobs)
+
+    async def test_disable_cancels_pending_service(self):
+        room = await self.room()
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed(call):
+            started.set()
+            await release.wait()
+            self.calls.append(call)
+
+        self.hass.services.async_register("light", "turn_on", delayed)
+        self.set(MOTION, "on")
+        await asyncio.wait_for(started.wait(), 2)
+        await room.enable("lighting", False)
+        release.set()
+        await self.settle()
+        self.assertFalse(self.calls)
+        self.assertFalse(room.jobs)
+
+    async def test_scene_with_unchanged_members_and_opaque_binding(self):
+        room = await self.room(scenes=["scene.bridge"])
+        self.set("scene.read", "unknown", {"entity_id": [LIGHT]})
+        self.set("scene.bridge", "unknown")
+        self.record("scene", ["turn_on", "apply"])
+        for service, data in (("turn_on", {"entity_id": "scene.read"}),
+                              ("turn_on", {"entity_id": "scene.bridge"}),
+                              ("apply", {"entities": {LIGHT: "off"}})):
+            await self.hass.services.async_call("scene", service, data, blocking=True)
+            await self.settle()
+            self.assertTrue(room.held("lighting"), service)
+            room.resume()
+        await self.hass.services.async_call("scene", "apply", {"entities": {"light.other": "on"}}, blocking=True)
+        await self.settle()
+        self.assertFalse(room.held("lighting"))
+
+    async def test_area_command_and_existing_hold_when_armed(self):
+        registry = er.async_get(self.hass)
+        light = registry.async_get_or_create("light", "test", "area_lamp", suggested_object_id="area_lamp")
+        self.set(light.entity_id, "off", MODES)
+        room = await self.add_room("Den", {"presence": [MOTION], "lights": [light.entity_id]})
+        registry.async_update_entity(light.entity_id, area_id=room.area)
+        await self.hass.services.async_call("light", "turn_off", target={"area_id": room.area}, blocking=True)
+        await self.settle()
+        self.assertTrue(room.held("lighting"))
+        await self.enable(room, "lighting")
+        self.assertEqual(room.decisions["lighting"][0], "held")
+        self.set(MOTION, "on")
+        await self.settle()
+        self.assertEqual([call.service for call in self.calls], ["turn_off"])
+
+    async def test_vacancy_countdown_restarts_after_sensor_recovers(self):
+        self.set(BUTTON, "unknown")
+        room = await self.room(buttons=[BUTTON], hold=0)
+        self.set(MOTION, "on")
+        self.set(BUTTON, "2026-01-02T13:00:15Z", {"event_type": "initial_press"})
+        await self.settle()
+        self.set(MOTION, "off")
+        await self.settle()
+        self.assertIsNotNone(room.vacancy_cancel)
+        self.set(MOTION, "unavailable")
+        await self.settle()
+        self.assertIsNone(room.vacancy_cancel)
+        self.assertIsNone(room.occupied)
+        self.set(MOTION, "off")
+        await self.settle()
+        self.assertTrue(room.occupied)
+        self.assertTrue(room.held("lighting"))
+        room.vacancy_cancel()
+        room.vacated(None)
+        await self.settle()
+        self.assertFalse(room.held("lighting"))
+        self.assertFalse(room.occupied)
+        self.assertFalse(self.calls)
+
+    async def test_entry_outranks_adjust_and_partial_feedback_can_settle(self):
+        room = await self.room()
+        self.set(MOTION, "on")
+        self.hass.loop.call_soon(room.schedule, "adjust")
+        await self.settle()
+        self.assertEqual([c.service for c in self.calls], ["turn_on"])
+        self.set(LIGHT, "on", {**MODES, "brightness": 44})
+        await self.settle()
+        self.assertFalse(room.held("lighting"))
+        self.set(LIGHT, "on", {**MODES, "brightness": 255, "color_temp_kelvin": 4500})
+        await self.settle()
+        self.assertFalse(room.held("lighting"))
+        self.assertFalse(room.settling)
+        self.set(LIGHT, "off", MODES)
+        await self.settle()
+        self.assertTrue(room.held("lighting"))
+
+    async def test_vacancy_reconciles_late_entry(self):
+        room = await self.room()
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed(call):
+            self.calls.append(call)
+            started.set()
+            await release.wait()
+            self.set(LIGHT, "on", {**MODES, "brightness": 255, "color_temp_kelvin": 4500})
+
+        self.hass.services.async_register("light", "turn_on", delayed)
+        self.set(MOTION, "on")
+        await asyncio.wait_for(started.wait(), 2)
+        self.set(MOTION, "off")
+        await asyncio.sleep(0)
+        room.vacancy_cancel()
+        room.vacated(None)
+        await asyncio.sleep(0)
+        release.set()
+        await self.settle()
+        self.assertEqual([c.service for c in self.calls], ["turn_on", "turn_off"])
+
+    async def test_opaque_hue_group_cannot_hide_a_relay(self):
+        for name, attrs in (("Hue", {"is_hue_group": True}), ("Zone", {"hue_type": "zone"})):
+            self.set("light.group", "off", {**MODES, **attrs})
+            await self.add_room(name, {"presence": [MOTION], "lights": ["light.group"]}, "invalid_group")
         self.assertFalse(self.calls)
 
     async def test_timer_adjusts_only_lit_members(self):
