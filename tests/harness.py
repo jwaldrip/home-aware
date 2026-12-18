@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from homeassistant import bootstrap, loader
 from homeassistant.core import HomeAssistant, callback
@@ -22,7 +23,10 @@ class CoreCase(unittest.IsolatedAsyncioTestCase):
         cfg = {"homeassistant": {"latitude": 0, "longitude": 0, "elevation": 0,
                                  "time_zone": "UTC", "unit_system": "us_customary"}}
         self.addAsyncCleanup(hass.async_stop, force=True)
-        self.assertIs(await bootstrap.async_from_config_dict(cfg, hass), hass)
+        # The package is already in custom_components. Do not fetch the public
+        # Marketplace catalog on every synthetic home's startup.
+        with patch.object(bootstrap, "DEFAULT_INTEGRATIONS", bootstrap.DEFAULT_INTEGRATIONS - {"marketplace"}):
+            self.assertIs(await bootstrap.async_from_config_dict(cfg, hass), hass)
         await hass.async_start()
         self.calls = []
         self.set = hass.states.async_set
