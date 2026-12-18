@@ -1,0 +1,76 @@
+{
+  "title": "Home Aware",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a room",
+        "description": "Each room has its own inputs. You can use the same thermostat in several rooms.",
+        "data": {
+          "area_id": "Area"
+        }
+      },
+      "room": {
+        "title": "Room inputs and targets",
+        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "data": {
+          "presence": "Motion and occupancy sensors (any on)",
+          "sleep": "Sleep signals (any on)",
+          "lights": "Dimmable lights or groups",
+          "buttons": "Wall button events that pause adaptation",
+          "protected": "Power relays to protect (must stay on)",
+          "illuminance": "Room illuminance",
+          "vacancy": "Vacancy delay (seconds)",
+          "hold": "Manual hold (minutes, 0 until vacancy)",
+          "dark_below": "Turn on below (lx)",
+          "day_brightness": "Day brightness (%)",
+          "night_brightness": "Night brightness (%)",
+          "day_kelvin": "Day color temperature (K)",
+          "night_kelvin": "Night color temperature (K)"
+        }
+      }
+    },
+    "error": {
+      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "protected_light": "A protected relay is in this light selection.",
+      "missing_light": "A light or group member is unavailable. Check the selection.",
+      "invalid_group": "The group is empty, recursive or contains a non-light.",
+      "power_relay": "Select dimmable bulbs, not on/off power relays.",
+      "already_owned": "Another room already controls this device."
+    },
+    "abort": {
+      "already_configured": "This area already has an entry. Use Configure to edit it.",
+      "missing_area": "That area no longer exists."
+    }
+  },
+  "options": {
+    "step": {
+      "room": {
+        "title": "Room inputs and targets",
+        "description": "Pick only the devices you want managed. A wall button keeps its existing binding. Its event pauses automatic lighting. Controls start off.",
+        "data": {
+          "presence": "Motion and occupancy sensors (any on)",
+          "sleep": "Sleep signals (any on)",
+          "lights": "Dimmable lights or groups",
+          "buttons": "Wall button events that pause adaptation",
+          "protected": "Power relays to protect (must stay on)",
+          "illuminance": "Room illuminance",
+          "vacancy": "Vacancy delay (seconds)",
+          "hold": "Manual hold (minutes, 0 until vacancy)",
+          "dark_below": "Turn on below (lx)",
+          "day_brightness": "Day brightness (%)",
+          "night_brightness": "Night brightness (%)",
+          "day_kelvin": "Day color temperature (K)",
+          "night_kelvin": "Night color temperature (K)"
+        }
+      }
+    },
+    "error": {
+      "no_presence": "Pick at least one motion or occupancy sensor.",
+      "protected_light": "A protected relay is in this light selection.",
+      "missing_light": "A light or group member is unavailable. Check the selection.",
+      "invalid_group": "The group is empty, recursive or contains a non-light.",
+      "power_relay": "Select dimmable bulbs, not on/off power relays.",
+      "already_owned": "Another room already controls this device."
+    }
+  }
+}

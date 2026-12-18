@@ -1,0 +1,16 @@
+{
+  "domain": "home_aware",
+  "name": "Home Aware",
+  "codeowners": [
+    "@jwaldrip"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "sun"
+  ],
+  "documentation": "https://github.com/jwaldrip/home-aware",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/jwaldrip/home-aware/issues",
+  "version": "0.1.0"
+}
