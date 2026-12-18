@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 580" width="800" height="580" role="img" aria-labelledby="t d">
+  <title id="t">Plan of one room as Home Aware sees it</title>
+  <desc id="d">A study drawn in plan view with eleven numbered items: 1 a motion sensor in the corner, 2 the door, 3 a wall button beside the door bound to the ceiling lights, 4 a group of two ceiling lights, 5 a reading lamp, 6 the smart plug that powers the lamp, 7 an illuminance sensor by the window, 8 a thermostat, 9 a ceiling fan, 10 a blind on the window and 11 a supply vent.</desc>
+  <style>
+    text{font-family:"DIN Alternate","Bahnschrift","DIN 2014","Arial Narrow",Arial,sans-serif;fill:#222524}
+    .ink{fill:#222524}
+    .line{fill:none;stroke:#222524}
+    .soft{fill:none;stroke:#8E938F;stroke-width:1.5}
+    .lead{fill:none;stroke:#222524;stroke-width:1.2}
+    .key circle{fill:#ECEDE8;stroke:#222524;stroke-width:2}
+    .key text{font-size:14px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+  </style>
+  <defs>
+    <radialGradient id="pool">
+      <stop offset="0" stop-color="#FF9227" stop-opacity=".46"/>
+      <stop offset=".55" stop-color="#FFB46B" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#FFDABB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lamp">
+      <stop offset="0" stop-color="#FF9227" stop-opacity=".62"/>
+      <stop offset=".6" stop-color="#FFB46B" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#FFDABB" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="580" fill="#ECEDE8"/>
+
+  <!-- light falling on the floor -->
+  <circle cx="300" cy="230" r="125" fill="url(#pool)"/>
+  <circle cx="480" cy="230" r="125" fill="url(#pool)"/>
+  <circle cx="646" cy="404" r="112" fill="url(#lamp)"/>
+
+  <!-- furniture, for scale only -->
+  <rect class="soft" x="110" y="56" width="170" height="50"/>
+  <rect class="soft" x="170" y="116" width="48" height="44" rx="6"/>
+  <rect class="soft" x="562" y="376" width="60" height="62" rx="8"/>
+
+  <!-- motion coverage -->
+  <path d="M210 70A140 140 0 0 1 70 210M330 70A260 260 0 0 1 70 330" fill="none" stroke="#6E736F" stroke-width="1.4" stroke-dasharray="2 6"/>
+
+  <!-- walls with a door in the bottom wall and a window in the top wall -->
+  <g class="ink">
+    <rect x="40" y="40" width="380" height="16"/>
+    <rect x="640" y="40" width="120" height="16"/>
+    <rect x="40" y="40" width="16" height="460"/>
+    <rect x="744" y="40" width="16" height="460"/>
+    <rect x="40" y="484" width="80" height="16"/>
+    <rect x="210" y="484" width="550" height="16"/>
+  </g>
+  <path class="line" stroke-width="1.5" d="M420 43H640M420 53H640"/>
+  <path class="line" stroke-width="0.8" d="M420 48H640"/>
+
+  <!-- 10 blind -->
+  <path class="line" stroke-width="2.2" stroke-dasharray="7 5" d="M424 64H636"/>
+
+  <!-- 2 door leaf and swing -->
+  <rect class="ink" x="120" y="394" width="6" height="90"/>
+  <path class="line" stroke-width="1.5" d="M126 394.2A90 90 0 0 1 210 484"/>
+
+  <!-- 3 wall button, bound to the ceiling lights in their own system -->
+  <rect class="ink" x="226" y="474" width="14" height="10"/>
+  <path class="line" stroke-width="1.5" stroke-dasharray="6 4" d="M233 474Q238 330 290 242"/>
+
+  <!-- 4 ceiling light group -->
+  <path class="line" stroke-width="1.5" stroke-dasharray="6 4" d="M314 226Q390 186 466 226"/>
+  <g class="line" stroke-width="2.5">
+    <circle cx="300" cy="230" r="14" fill="#ECEDE8"/>
+    <path d="M290.1 220.1L309.9 239.9M309.9 220.1L290.1 239.9"/>
+    <circle cx="480" cy="230" r="14" fill="#ECEDE8"/>
+    <path d="M470.1 220.1L489.9 239.9M489.9 220.1L470.1 239.9"/>
+  </g>
+
+  <!-- 9 ceiling fan -->
+  <circle cx="390" cy="350" r="46" fill="none" stroke="#6E736F" stroke-width="1.2" stroke-dasharray="3 5"/>
+  <g class="ink">
+    <ellipse cx="408" cy="332" rx="20" ry="5.5" transform="rotate(-45 408 332)"/>
+    <ellipse cx="372" cy="368" rx="20" ry="5.5" transform="rotate(-45 372 368)"/>
+    <ellipse cx="372" cy="332" rx="20" ry="5.5" transform="rotate(45 372 332)"/>
+    <ellipse cx="408" cy="368" rx="20" ry="5.5" transform="rotate(45 408 368)"/>
+    <circle cx="390" cy="350" r="9"/>
+  </g>
+
+  <!-- 5 reading lamp and 6 its smart plug -->
+  <path class="line" stroke-width="1.5" d="M732 439Q690 432 660 412"/>
+  <circle cx="646" cy="404" r="16" fill="#ECEDE8" stroke="#222524" stroke-width="2.5"/>
+  <circle class="ink" cx="646" cy="404" r="5"/>
+  <rect class="ink" x="732" y="430" width="12" height="18"/>
+
+  <!-- 1 motion sensor, 7 illuminance sensor, 8 thermostat, 11 supply vent -->
+  <circle class="ink" cx="70" cy="70" r="7"/>
+  <rect class="ink" x="398" y="56" width="12" height="9"/>
+  <circle cx="68" cy="300" r="11" fill="#ECEDE8" stroke="#222524" stroke-width="2"/>
+  <text x="68" y="300" font-size="12" font-weight="700" text-anchor="middle" dominant-baseline="central">T</text>
+  <rect x="670" y="150" width="56" height="16" fill="#ECEDE8" stroke="#222524" stroke-width="2"/>
+  <path class="line" stroke-width="1.3" d="M678 150V166M686 150V166M694 150V166M702 150V166M710 150V166M718 150V166"/>
+
+  <text x="300" y="456" font-size="20" font-weight="700" letter-spacing="5">STUDY</text>
+
+  <!-- keyed notes -->
+  <g class="lead">
+    <path d="M89 129L75 76"/>
+    <path d="M207 416L186 422"/>
+    <path d="M258 458L240 476"/>
+    <path d="M390 182V205"/>
+    <path d="M681 368L657 393"/>
+    <path d="M716 459L732 446"/>
+    <path d="M388 89L402 66"/>
+    <path d="M98 323L79 307"/>
+    <path d="M445 399L421 381"/>
+    <path d="M530 86V67"/>
+    <path d="M698 193V167"/>
+  </g>
+  <g class="key">
+    <circle cx="95" cy="141" r="12"/><text x="95" y="141">1</text>
+    <circle cx="218" cy="412" r="12"/><text x="218" y="412">2</text>
+    <circle cx="268" cy="449" r="12"/><text x="268" y="449">3</text>
+    <circle cx="390" cy="170" r="12"/><text x="390" y="170">4</text>
+    <circle cx="690" cy="359" r="12"/><text x="690" y="359">5</text>
+    <circle cx="706" cy="468" r="12"/><text x="706" y="468">6</text>
+    <circle cx="381" cy="100" r="12"/><text x="381" y="100">7</text>
+    <circle cx="107" cy="331" r="12"/><text x="107" y="331">8</text>
+    <circle cx="455" cy="407" r="12"/><text x="455" y="407">9</text>
+    <circle cx="530" cy="98" r="12"/><text x="530" y="98">10</text>
+    <circle cx="698" cy="205" r="12"/><text x="698" y="205">11</text>
+  </g>
+
+  <text x="40" y="540" font-size="13" font-weight="700" letter-spacing="1.6">STUDY, PLAN VIEW</text>
+  <text x="760" y="540" font-size="13" font-weight="700" letter-spacing="1.6" text-anchor="end">NUMBERS MATCH THE KEYED NOTES</text>
+  <path d="M40 552H760" stroke="#222524" stroke-width="2"/>
+</svg>

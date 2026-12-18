@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions and limits · Home Aware</title>
+<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.1.0.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Questions and limits · Home Aware">
+<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.1.0.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html" aria-current="page"><span>Questions and limits</span></a>
+            <ol class="toc"><li><a href="#questions">Questions</a></li><li><a href="#troubleshooting">When something looks wrong</a></li><li><a href="#limits">Limits</a></li></ol></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Questions and limits</h1>
+      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.1.0 does not do.</p>
+    </header>
+
+    <section>
+      <h2 id="questions">Questions</h2>
+      <dl class="faq">
+        <dt>Does Home Aware replace my motion and adaptive lighting automations?</dt>
+        <dd>It is built to be the only automatic controller for the lights you map. It does not disable your automations: take the room's lights out of them before you switch Lighting control on. <a href="migration.html">Migration</a> walks through it.</dd>
+
+        <dt>Can I run it next to another adaptive lighting controller?</dt>
+        <dd>On different lights, yes. On the same light, every write from the other controller counts as a manual change and holds Home Aware, so the room stops following the sun.</dd>
+
+        <dt>I turned a light off and stayed. Will it come back on?</dt>
+        <dd>No. Only an entry turns lights on, and an entry needs the room to be vacant first. The light stays off until you turn it on, or until the room empties and someone walks back in.</dd>
+
+        <dt>Why didn't the lights come on when I walked in?</dt>
+        <dd>Read the Lighting decision's <code>reason</code>. The usual ones are <code>daylight</code>, <code>missing_lux</code>, <code>sleep_or_unknown</code>, <code>already_on</code>, <code>power_unavailable</code>, <code>missing_light</code> and <code>group_changed</code>. If the decision did not change at all, the room never counted as vacant: someone moved inside the vacancy delay, or occupancy was unknown.</dd>
+
+        <dt>Why did the lights turn on in daylight?</dt>
+        <dd>With no illuminance sensor mapped, every entry counts as dark. Map one and set Turn on below.</dd>
+
+        <dt>Why did the lights go off with people in the room?</dt>
+        <dd>Every presence sensor stayed off for the whole vacancy delay, which happens when motion sensors cannot see someone sitting still. Lengthen the delay or add a sensor that detects presence without movement.</dd>
+
+        <dt>Does sleep stop the lights turning off?</dt>
+        <dd>No. Sleep stops the entry turn-on and adjustment, but a room whose presence sensors stay off through the vacancy delay still turns its lights off. For the thermostat, a sleeping room keeps counting even when its presence sensors are quiet.</dd>
+
+        <dt>Do scenes pause Home Aware?</dt>
+        <dd>Yes. A scene that lists a mapped light holds lighting when it is turned on or applied. A scene stored on a lighting bridge may list nothing; add it under Scenes that pause lighting.</dd>
+
+        <dt>What does Resume automation do?</dt>
+        <dd>It clears every hold in the room. It does not turn anything on; the next decision follows the room as it is.</dd>
+
+        <dt>What happens after a restart?</dt>
+        <dd>Control switches, holds and thermostat baselines are kept. Occupancy is read fresh, and someone already in the room is never treated as an entry.</dd>
+
+        <dt>Can two rooms share a light or a fan?</dt>
+        <dd>No. Each light, relay and piece of equipment belongs to one room. Rooms can share a thermostat, and Home Aware plans one setpoint for all of them.</dd>
+
+        <dt>Will it work with light groups?</dt>
+        <dd>A light whose state lists its member entities is followed down to its bulbs, and the bulbs get the commands. Any other light is treated as a single dimmable light.</dd>
+
+        <dt>Does it work in Celsius?</dt>
+        <dd>Yes. Comfort limits use your Home Assistant unit. The thermostat offset limit is 3&nbsp;°F, which is 1.67&nbsp;°C.</dd>
+
+        <dt>Why does the Climate decision say waiting?</dt>
+        <dd>A thermostat gets at most one write every 15 minutes and 24 in a day. The proposal stays in the attributes until the next write is allowed.</dd>
+
+        <dt>Is there a panel or a custom card?</dt>
+        <dd>No. A room is a normal config entry with normal entities, edited with Configure. Its entities go in the standard dashboard cards.</dd>
+
+        <dt>Is it in the Marketplace catalog?</dt>
+        <dd>No. Install it from the repository URL under Settings › Marketplace.</dd>
+
+        <dt>Has it been tested on real hardware?</dt>
+        <dd>Not yet. The automated tests load it in Home Assistant Core with synthetic entities. Check switch latency and appliance response on your own devices, as <a href="setup.html#hardware">Setup</a> describes.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2 id="troubleshooting">When something looks wrong</h2>
+      <ol class="steps">
+        <li><span>Read the function's decision sensor and its <code>reason</code>. <a href="decisions.html">Decisions</a> explains every value.</span></li>
+        <li><span>If it reads <span class="held">held</span>, its <code>source</code> names the entity or service that took over. A service name such as <code>turn_on</code> means another automation, script or dashboard wrote the device.</span></li>
+        <li><span>Check the logbook for calls Home Aware did not make.</span></li>
+        <li><span>Switch the control off to stop automatic writes while you look.</span></li>
+        <li><span>Report problems at the <a href="https://github.com/jwaldrip/home-aware/issues">issue tracker</a> with the Home Aware version, the decision sensor's attributes and the relevant logbook lines.</span></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2 id="limits">Limits</h2>
+      <ul class="notes">
+        <li>Tested in Home Assistant Core 2026.12.2 with synthetic entities. Nothing has been measured on physical devices: switch latency, bulb response and appliance behavior need a check on your own hardware.</li>
+        <li>Writes only to entities you map. It never edits, disables or detects your automations, never changes wall button bindings, and never guesses which equipment is compatible.</li>
+        <li>Turns lights on only at an entry, and only dimmable bulbs. On/off relays can be protected, not controlled.</li>
+        <li>Without an illuminance sensor, every entry counts as dark.</li>
+        <li>Thermostats: heat or cool mode with a single setpoint only. No HVAC mode, fan mode or heat and cool range changes; at most 3&nbsp;°F (1.67&nbsp;°C) from your setting; at most one write every 15 minutes and 24 a day.</li>
+        <li>Humidity equipment is adjusted only while it is running, in normal or auto mode. It is never switched on or off.</li>
+        <li>Carbon dioxide and VOC readings produce a ventilation advisory, never a command. There is no control of air exchange equipment.</li>
+        <li>Blinds move only in daytime and never while anyone sleeps. Vents open for matching demand and never close automatically.</li>
+        <li>One room per Home Assistant area, and each device in one room only, apart from shared thermostats.</li>
+        <li>No custom panel or card.</li>
+        <li>Installed from the repository URL, not the default Marketplace catalog.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>

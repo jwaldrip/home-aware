@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1074 232" width="1074" height="232" role="img" aria-label="Home Aware">
+  <title>Home Aware</title>
+  <defs>
+    <radialGradient id="pool" cx="38" cy="214" r="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9227"/>
+      <stop offset="1" stop-color="#FFDABB"/>
+    </radialGradient>
+  </defs>
+  <path d="M38 214V68A146 146 0 0 1 184 214Z" fill="url(#pool)"/>
+  <path d="M38 232H0V0H232V232H184V214H214V18H18V214H38Z" fill="#222524"/>
+  <rect x="38" y="68" width="12" height="146" fill="#222524"/>
+  <path d="M50 68.49A146 146 0 0 1 184 214" fill="none" stroke="#222524" stroke-width="5"/>
+  <g transform="translate(272 66)" fill="none" stroke="#222524" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 7V93M57 7V93M7 50H57"/>
+    <ellipse cx="118" cy="50" rx="25" ry="43"/>
+    <path d="M179 93V7L210 66L241 7V93"/>
+    <path d="M327 7H277V93H327M277 50H317"/>
+    <path d="M393 93L420 7L447 93M402.1 64H437.9"/>
+    <path d="M477 7L492.5 93L508 7L523.5 93L539 7"/>
+    <path d="M569 93L596 7L623 93M578.1 64H613.9"/>
+    <path d="M653 93V7H684A21.5 21.5 0 0 1 684 50H653M680 50L705 93"/>
+    <path d="M795 7H745V93H795M745 50H785"/>
+  </g>
+</svg>

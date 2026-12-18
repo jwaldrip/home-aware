@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
+  <title id="t">Brightness and color temperature by sun elevation, default settings</title>
+  <desc id="d">A line chart. With the sun 6 degrees or more below the horizon, lights come on at 25 percent and 2200 kelvin. From minus 6 to plus 15 degrees both values rise in a straight line: 46 percent and 2857 kelvin at the horizon, 73 percent and 3679 kelvin at 7.5 degrees. From plus 15 degrees up, lights sit at 100 percent and 4500 kelvin. A color band under the chart shows the same change from warm amber to pale white.</desc>
+  <style>
+    text{font-family:"DIN Alternate","Bahnschrift","DIN 2014","Arial Narrow",Arial,sans-serif;fill:#222524}
+    .tick{font-size:13px;text-anchor:middle}
+    .ytick{font-size:13px;text-anchor:end;dominant-baseline:central}
+    .note{font-size:14px;font-weight:700}
+    .guide{fill:none;stroke:#6E736F;stroke-width:1.2;stroke-dasharray:4 5}
+    .axis{fill:none;stroke:#222524;stroke-width:2}
+  </style>
+  <defs>
+    <linearGradient id="kelvin" x1="100" x2="900" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9227"/>
+      <stop offset=".14286" stop-color="#FF9227"/>
+      <stop offset=".25155" stop-color="#FFA757"/>
+      <stop offset=".36025" stop-color="#FFB87B"/>
+      <stop offset=".46895" stop-color="#FFC698"/>
+      <stop offset=".53411" stop-color="#FFCEA6"/>
+      <stop offset=".64286" stop-color="#FFDABB"/>
+      <stop offset="1" stop-color="#FFDABB"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="440" fill="#ECEDE8"/>
+
+  <path stroke="#C4C8C2" stroke-width="1" d="M100 70H900M100 135H900M100 200H900M100 265H900"/>
+  <path class="guide" d="M214.29 60V330M328.57 60V330M614.29 60V330"/>
+
+  <text class="ytick" x="88" y="330">0%</text>
+  <text class="ytick" x="88" y="265">25%</text>
+  <text class="ytick" x="88" y="200">50%</text>
+  <text class="ytick" x="88" y="135">75%</text>
+  <text class="ytick" x="88" y="70">100%</text>
+  <text x="100" y="40" font-size="14" font-weight="700">Brightness</text>
+
+  <path class="axis" d="M100 60V330H900"/>
+  <path stroke="#222524" stroke-width="2" d="M157.14 330v6M214.29 330v6M271.43 330v6M328.57 330v6M385.71 330v6M442.86 330v6M500 330v6M557.14 330v6M614.29 330v6M671.43 330v6M728.57 330v6M785.71 330v6M842.86 330v6M900 330v6"/>
+  <text class="tick" x="100" y="354">−12°</text>
+  <text class="tick" x="214.29" y="354" font-weight="700">−6°</text>
+  <text class="tick" x="328.57" y="354" font-weight="700">0°</text>
+  <text class="tick" x="442.86" y="354">6°</text>
+  <text class="tick" x="557.14" y="354">12°</text>
+  <text class="tick" x="614.29" y="354" font-weight="700">15°</text>
+  <text class="tick" x="671.43" y="354">18°</text>
+  <text class="tick" x="785.71" y="354">24°</text>
+  <text class="tick" x="900" y="354">30°</text>
+  <text x="900" y="316" font-size="13" text-anchor="end">sun elevation</text>
+  <text x="334" y="318" font-size="13">horizon</text>
+
+  <path d="M100 265H214.29L614.29 70H900" fill="none" stroke="#222524" stroke-width="3.2" stroke-linejoin="round"/>
+  <g fill="#ECEDE8" stroke="#222524" stroke-width="2.4">
+    <circle cx="214.29" cy="265" r="6"/>
+    <circle cx="328.57" cy="210.4" r="6"/>
+    <circle cx="471.43" cy="140.2" r="6"/>
+    <circle cx="614.29" cy="70" r="6"/>
+  </g>
+  <text class="note" x="110" y="252">25% at 2200 K</text>
+  <text class="note" x="342" y="232">46% at 2857 K</text>
+  <text class="note" x="486" y="162">73% at 3679 K</text>
+  <text class="note" x="626" y="58">100% at 4500 K</text>
+
+  <rect x="100" y="370" width="800" height="26" fill="url(#kelvin)"/>
+  <rect x="100" y="370" width="800" height="26" fill="none" stroke="#222524" stroke-width="1.2"/>
+  <text x="100" y="420" font-size="13">2200 K</text>
+  <text x="500" y="420" font-size="13" text-anchor="middle">color temperature, same scale</text>
+  <text x="900" y="420" font-size="13" text-anchor="end">4500 K</text>
+</svg>

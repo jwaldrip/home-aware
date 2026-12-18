@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
+  <title id="t">Timing of one evening in a study</title>
+  <desc id="d">Five traces over time: the Lighting control switch, the motion sensor, room occupancy, the lamp and the Lighting decision sensor. 1: someone enters while control is off, the decision reads would_turn_on and the lamp stays off. Occupancy drops 300 seconds after the last motion. 2: Lighting control is switched on. 3: the next entry sends one light.turn_on and the decision reads sent. 4: a wall button press turns the lamp off and the decision reads held, and the lamp stays off while motion continues. 5: 300 seconds after the last motion the room is vacant and the hold clears. 6: the next entry turns the lamp on again.</desc>
+  <style>
+    text{font-family:"DIN Alternate","Bahnschrift","DIN 2014","Arial Narrow",Arial,sans-serif;fill:#222524}
+    .label{font-size:15px;font-weight:700}
+    .mono{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;font-weight:500;text-anchor:middle;dominant-baseline:central}
+    .wave{fill:none;stroke:#222524;stroke-width:2.6;stroke-linejoin:miter}
+    .grid{stroke:#C4C8C2;stroke-width:1}
+    .event{stroke:#222524;stroke-width:1.2;stroke-dasharray:4 4}
+    .key circle{fill:#ECEDE8;stroke:#222524;stroke-width:2}
+    .key text{font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+    .legend{font-size:13px}
+    .red{fill:#B3261E}
+  </style>
+  <defs>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V7" stroke="#6E736F" stroke-width="1.6"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="470" fill="#ECEDE8"/>
+
+  <g class="grid">
+    <path d="M200 98H936M200 168H936M200 238H936M200 308H936"/>
+  </g>
+  <text class="label" x="24" y="75">Lighting control</text>
+  <text class="label" x="24" y="145">Motion sensor</text>
+  <text class="label" x="24" y="215">Occupancy</text>
+  <text class="label" x="24" y="285">Lamp</text>
+  <text class="label" x="24" y="360">Lighting decision</text>
+
+  <!-- vacancy delays -->
+  <rect x="300" y="196" width="90" height="28" fill="url(#hatch)"/>
+  <rect x="700" y="196" width="90" height="28" fill="url(#hatch)"/>
+  <text x="345" y="190" font-size="12" text-anchor="middle">300 s</text>
+  <text x="745" y="190" font-size="12" text-anchor="middle">300 s</text>
+
+  <!-- lamp on -->
+  <rect x="480" y="266" width="100" height="28" fill="#FFB46B"/>
+  <rect x="850" y="266" width="86" height="28" fill="#FFB46B"/>
+  <text x="530" y="259" font-size="12" text-anchor="middle">25% at 2200 K</text>
+  <text x="685" y="285" font-size="12" text-anchor="middle">stays off while you are here</text>
+
+  <path class="wave" d="M200 84H430V56H936"/>
+  <path class="wave" d="M200 154H240V126H300V154H480V126H540V154H560V126H620V154H650V126H700V154H850V126H936"/>
+  <path class="wave" d="M200 224H240V196H390V224H480V196H790V224H850V196H936"/>
+  <path class="wave" d="M200 294H480V266H580V294H850V266H936"/>
+
+  <!-- decision strip -->
+  <g stroke="#222524" stroke-width="1.6">
+    <rect x="200" y="338" width="40" height="34" fill="#ECEDE8"/>
+    <rect x="240" y="338" width="150" height="34" fill="#ECEDE8" stroke-dasharray="5 3"/>
+    <rect x="390" y="338" width="90" height="34" fill="#ECEDE8"/>
+    <rect x="480" y="338" width="100" height="34" fill="#FFDABB"/>
+    <rect x="580" y="338" width="210" height="34" fill="#F3DCD6" stroke="#B3261E" stroke-width="2.2"/>
+    <rect x="790" y="338" width="60" height="34" fill="#ECEDE8"/>
+    <rect x="850" y="338" width="86" height="34" fill="#FFDABB"/>
+  </g>
+  <text class="mono" x="220" y="355">idle</text>
+  <text class="mono" x="315" y="355">would_turn_on</text>
+  <text class="mono" x="410" y="355">idle</text>
+  <text class="mono" x="456" y="355">idle</text>
+  <text class="mono" x="530" y="355">sent</text>
+  <text class="mono red" x="685" y="355">held</text>
+  <text class="mono" x="820" y="355">idle</text>
+  <text class="mono" x="893" y="355">sent</text>
+
+  <!-- events -->
+  <path class="event" d="M240 44V380M430 44V380M480 44V380M580 44V380M790 44V380M850 44V380"/>
+  <g class="key">
+    <circle cx="240" cy="30" r="11"/><text x="240" y="30">1</text>
+    <circle cx="430" cy="30" r="11"/><text x="430" y="30">2</text>
+    <circle cx="480" cy="30" r="11"/><text x="480" y="30">3</text>
+    <circle cx="580" cy="30" r="11" style="stroke:#B3261E"/><text x="580" y="30" class="red">4</text>
+    <circle cx="790" cy="30" r="11"/><text x="790" y="30">5</text>
+    <circle cx="850" cy="30" r="11"/><text x="850" y="30">6</text>
+  </g>
+
+  <path d="M24 400H936" stroke="#222524" stroke-width="2"/>
+  <g class="legend">
+    <text x="24" y="428"><tspan font-weight="700">1</tspan> Enter with control off: proposal only</text>
+    <text x="338" y="428"><tspan font-weight="700">2</tspan> Lighting control switched on</text>
+    <text x="640" y="428"><tspan font-weight="700">3</tspan> Enter: one light.turn_on</text>
+    <text x="24" y="454"><tspan font-weight="700" class="red">4</tspan> Wall button: held, the lamp stays off</text>
+    <text x="338" y="454"><tspan font-weight="700">5</tspan> Vacancy confirmed: hold cleared</text>
+    <text x="640" y="454"><tspan font-weight="700">6</tspan> Enter: lights on again</text>
+  </g>
+</svg>

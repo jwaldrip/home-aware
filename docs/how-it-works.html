@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Home Aware</title>
+<meta name="description" content="Occupancy, entry, the sun curve, adjustment, holds, vacancy, sleep and every edge case Home Aware handles.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="How it works · Home Aware">
+<meta property="og:description" content="Occupancy, entry, the sun curve, adjustment, holds, vacancy, sleep and every edge case Home Aware handles.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html" aria-current="page"><span>How it works</span></a>
+            <ol class="toc"><li><a href="#controller">One controller per room</a></li><li><a href="#occupancy">Occupancy</a></li><li><a href="#entry">Entry</a></li><li><a href="#sun-curve">The sun curve</a></li><li><a href="#adjustment">Adjustment</a></li><li><a href="#holds">Holds</a></li><li><a href="#vacancy">Vacancy</a></li><li><a href="#sleep">Sleep</a></li><li><a href="#lights">Lights, groups and relays</a></li><li><a href="#commands">Commands</a></li><li><a href="#restarts">Restarts</a></li><li><a href="#edge-cases">Edge cases</a></li></ol></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.1.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>How it works</h1>
+      <p class="lede">Every rule the room controller follows for lighting, in the order it applies them, with the edge cases at the end. Comfort controls have their own sheet.</p>
+    </header>
+
+    <section>
+      <h2 id="controller">One controller per room</h2>
+      <p>Each entry runs one room. It listens to the entities you mapped and to service calls aimed at them, and it re-evaluates whenever one of them changes and on a 30-second tick. Separate policies decide what each function should do. Only the room controller sends commands, one call per decision, and only to entities inside the room's mapping.</p>
+      <p>With a function's control off, the decision sensor shows the call it would make and nothing is sent. With control on, the same decision becomes a real service call.</p>
+    </section>
+
+    <section>
+      <h2 id="occupancy">Occupancy</h2>
+      <ul class="notes">
+        <li>Any presence sensor on: the room is occupied at once.</li>
+        <li>Every presence sensor off: the room stays occupied through the vacancy delay, 300 seconds by default. Any sensor turning back on cancels the countdown.</li>
+        <li>Still all off when the delay ends: the room is vacant.</li>
+        <li>No sensor on and at least one unknown or unavailable: occupancy is unknown. Unknown never counts as an entry, the vacancy countdown stops and nothing turns off.</li>
+        <li>When the sensors come back reporting presence, the room is occupied without counting an entry. When they come back all off, a room that was occupied starts its vacancy countdown again.</li>
+      </ul>
+      <p>Motion sensors go quiet when someone sits still. If the room empties while people are in it, lengthen the vacancy delay or add a sensor that detects presence without movement.</p>
+    </section>
+
+    <section>
+      <h2 id="entry">Entry</h2>
+      <p>An entry is occupancy going from off to on. It is the only moment Home Aware turns a light on, and only when every condition holds:</p>
+      <ul class="notes">
+        <li>Lighting is not held.</li>
+        <li>Every mapped light is available and every group still has the members it had when you saved the room.</li>
+        <li>Every protected relay is on.</li>
+        <li>Nobody is asleep: no sleep signal on or unknown. With no sleep signal mapped, the room is always awake.</li>
+        <li>Every selected bulb is off. One bulb already on stops the whole entry command.</li>
+        <li>The room is dark enough: the median of the mapped illuminance sensors is below the Turn on below setting, 50&nbsp;lx by default. With no illuminance sensor mapped, every entry counts as dark.</li>
+        <li>The sun's elevation is known.</li>
+      </ul>
+      <p>Home Aware then sends one <code>light.turn_on</code> for every selected bulb, with <code>brightness_pct</code> and <code>color_temp_kelvin</code> from the sun curve.</p>
+    </section>
+
+    <section>
+      <h2 id="sun-curve">The sun curve</h2>
+      <pre><code>fraction   = clamp((sun elevation + 6) / 21, 0, 1)
+brightness = night brightness + fraction × (day brightness − night brightness)
+kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pre>
+      <p>Both results are rounded to whole numbers. The color temperature is then held inside the range every color-temperature bulb in the command supports; a bulb that reports no range counts as 2000&nbsp;K to 6500&nbsp;K. When the ranges do not overlap, the command carries brightness only.</p>
+      <div class="schedule-wrap">
+        <table>
+          <caption>Default values</caption>
+          <thead><tr><th scope="col">Sun elevation</th><th scope="col">Brightness</th><th scope="col">Color temperature</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">−6° or lower</th><td>25%</td><td>2200&nbsp;K</td></tr>
+            <tr><th scope="row">0°, the horizon</th><td>46%</td><td>2857&nbsp;K</td></tr>
+            <tr><th scope="row">7.5°</th><td>73%</td><td>3679&nbsp;K</td></tr>
+            <tr><th scope="row">15° or higher</th><td>100%</td><td>4500&nbsp;K</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="adjustment">Adjustment</h2>
+      <p>Every 5 minutes, while the room is occupied and no vacancy countdown is running, Home Aware recomputes the curve for lights that are already on. It needs the same conditions as an entry except darkness and the lights being off, and it skips any bulb that:</p>
+      <ul class="notes">
+        <li>changed in the last 15 seconds,</li>
+        <li>is running an effect,</li>
+        <li>shows an explicit color rather than a color temperature or plain brightness,</li>
+        <li>is already within 5% brightness and 200&nbsp;K of the target.</li>
+      </ul>
+      <p>The remaining bulbs get one <code>light.turn_on</code>. Adjustment never turns an off light on: with nothing lit the decision reads <code>already_off</code>.</p>
+    </section>
+
+    <section>
+      <h2 id="holds">Holds</h2>
+      <p>A hold stops automatic writes for one function in one room. Lighting is held when:</p>
+      <ul class="notes">
+        <li>a mapped wall button fires an event,</li>
+        <li>a mapped bulb changes power, brightness, color temperature, color mode, color or effect in a way that does not match the command Home Aware sent in the last 15 seconds,</li>
+        <li>a <code>light</code> call, or a <code>homeassistant</code> turn on, turn off or toggle, reaches a mapped light from anything other than Home Aware, including calls aimed at its group, device, area or label,</li>
+        <li>a scene that lists a mapped light is turned on or applied, or a scene under Scenes that pause lighting is turned on,</li>
+        <li>a Home Aware command fails or takes longer than 30 seconds.</li>
+      </ul>
+      <p>A light that reports power before its brightness or color gets the rest of the 15-second window to match. A light that drops off the network and comes back is compared with its state before the outage, so only a real difference counts.</p>
+      <p>Fans, purifiers, humidity equipment, blinds and vents are held the same way when their power, speed, preset, position, target humidity or mode changes without Home Aware, or when another source calls their services. A thermostat change Home Aware did not make holds climate in every room that shares the thermostat; see <a href="comfort.html#thermostat">shared thermostats</a>.</p>
+      <p>A hold ends on confirmed vacancy, which clears every hold in the room; when the Manual hold timer runs out, 60 minutes by default (0 means vacancy only); or when you press Resume automation, which clears every hold in the room without turning anything on. Holds survive restarts.</p>
+      <p>A change made while the room is empty, such as a light switched on from an app, holds lighting too. If nobody is detected through the vacancy delay that follows, the hold clears and the lights that are on turn off.</p>
+      <p>While held, the decision sensor reads <span class="held">held</span>, with <code>source</code> naming what took over and <code>until</code> giving the end as Unix time in seconds, or empty for a hold that lasts until vacancy.</p>
+    </section>
+
+    <section>
+      <h2 id="vacancy">Vacancy</h2>
+      <p>When the vacancy delay ends with every presence sensor still off, the room becomes vacant. Home Aware clears every hold in the room, then sends one <code>light.turn_off</code> to the selected bulbs that are on. Sleep does not prevent this. A protected relay that is off, or a missing light, stops the command.</p>
+      <p>With fan control on, the fan turns off on the next evaluation. If the room empties while a turn-on is still on its way, the lights it turned on are switched off again once it completes.</p>
+    </section>
+
+    <section>
+      <h2 id="sleep">Sleep</h2>
+      <p>Any sleep signal on means asleep. All off, or none mapped, means awake. No signal on and at least one unknown counts as unknown, which lighting treats as asleep.</p>
+      <p>While asleep there is no entry turn-on and no adjustment, and a sleep signal turning on cancels a lighting turn-on that is still on its way. The thermostat uses the room's sleep limits, fans and purifiers stay at their lowest speed, and blinds do not move. The vacancy turn-off still happens.</p>
+    </section>
+
+    <section>
+      <h2 id="lights">Lights, groups and relays</h2>
+      <ul class="notes">
+        <li>A light whose state lists member entities is a group. Home Aware follows its members, up to eight levels deep, and sends commands to the bulbs, never to the group.</li>
+        <li>Every bulb must be dimmable: a color mode beyond plain on/off. An on/off relay is rejected with "Select dimmable bulbs, not on/off power relays."</li>
+        <li>An empty or recursive group, or a group that contains something other than a light, is rejected when you save the room. So is a bridge room or zone light that does not list its members: select its bulbs instead.</li>
+        <li>If a group's members change later, lighting waits with the reason <code>group_changed</code> until you save the room again under Configure.</li>
+        <li>Protected relays are never targeted. While any of them is off, the room's lights get no command at all. Only a relay Home Assistant shows as an entity can be protected.</li>
+        <li>A bulb or protected relay belongs to one room. Another room cannot select it.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="commands">Commands</h2>
+      <p>Each decision becomes at most one service call, and Home Aware waits for it to finish, for up to 30 seconds. Every call carries its own context. A state change that arrives within 15 seconds and matches the command, brightness within 5% and color temperature within 100&nbsp;K, counts as Home Aware's own; anything else is a manual change. Blinds and vents get 90 seconds because they move slowly.</p>
+      <p>Lighting has no wait between commands. Comfort functions do: 5 minutes for a fan, 10 for a purifier, 15 for humidity equipment, blinds and vents, and for a thermostat 15 minutes and no more than 24 writes a day. While a function waits, its decision reads <code>waiting</code>.</p>
+    </section>
+
+    <section>
+      <h2 id="restarts">Restarts</h2>
+      <p>Control switches, holds, the time of each function's last command and thermostat baselines are stored and survive a restart. Occupancy is read fresh from the sensors once Home Assistant has started, so someone already in the room is never an entry. The first lighting adjustment comes 5 minutes after start.</p>
+    </section>
+
+    <section>
+      <h2 id="edge-cases">Edge cases</h2>
+      <div class="schedule-wrap">
+        <table>
+          <thead><tr><th scope="col">Situation</th><th scope="col">What Home Aware does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">No illuminance sensor</th><td>Every entry counts as dark, including at midday.</td></tr>
+            <tr><th scope="row">Illuminance sensor stale or odd</th><td>A reading older than an hour, from a sensor of another device class, in a unit other than lx, or outside 0 to 200,000&nbsp;lx is ignored. If every mapped sensor is ignored, entry waits with <code>missing_lux</code>.</td></tr>
+            <tr><th scope="row">One bulb already on at entry</th><td>No entry command. The decision reads <code>already_on</code>.</td></tr>
+            <tr><th scope="row">Presence sensor unavailable</th><td>Occupancy turns unknown, the vacancy countdown stops and nothing turns off.</td></tr>
+            <tr><th scope="row">Explicit color or effect</th><td>That bulb is skipped by adjustment. If Home Aware did not set it, the change also started a hold.</td></tr>
+            <tr><th scope="row">Sun state unavailable</th><td>No entry and no adjustment, reason <code>missing_sun</code>.</td></tr>
+            <tr><th scope="row">Home Assistant down</th><td>A wall button bound in its lamp's own system still works, because the press never passes through Home Assistant.</td></tr>
+            <tr><th scope="row">Control switched off during a hold</th><td>The hold keeps running until it ends.</td></tr>
+            <tr><th scope="row">Control switched off mid-command</th><td>A command still on its way is cancelled.</td></tr>
+            <tr><th scope="row">Light back after an outage</th><td>Compared with its state before the outage. A bulb that comes back at a different level counts as a manual change.</td></tr>
+            <tr><th scope="row">Command fails</th><td>The function is held with <code>source: service_failed</code>, and the failure is written to the Home Assistant log.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.1.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+</body>
+</html>
