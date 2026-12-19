@@ -1,7 +1,7 @@
 """Collect independent room proposals without giving policies service access."""
 
 from . import spatial
-from .air import _speeds, plan_fan, plan_humidity
+from .air import _current, _speeds, plan_fan, plan_humidity
 from .common import Action, valid, value
 from .covers import plan_blind, plan_vent
 from .forms import ACTUATORS
@@ -25,18 +25,19 @@ def evaluate(room):
         if scope == "fan":
             unit = hass.config.units.temperature_unit
             occupied = room.occupied
-            if target.state == "off" and occupied and spatial.for_room(room):
-                # A contact change during the vacancy delay cannot start a fan.
+            if target.state == "off" and occupied:
+                # Vacancy grace keeps a running fan going, but never starts one.
                 occupied = room.awareness.presence()
             reason, plan = plan_fan(target, temp, limits[1], occupied, sleeping, unit)
             if (reason == "warm_room" and plan and plan.data.get("percentage") == 100
                     and spatial.cooler_air(room, temp, unit)):
                 # Only moderate an escalation; preserve the fan's own speed grid.
-                medium = _speeds(target)[1]
+                speeds = _speeds(target)
+                medium = speeds[1]
                 if medium < 100:
                     reason = "cooler_connected_room"
-                    current = value(target.attributes.get("percentage"))
-                    if target.state == "on" and (current is None or current >= medium - 1):
+                    current = _current(target, speeds)
+                    if current is None or current >= medium - 1:
                         plan = None
                     else:
                         plan = Action(plan.service, plan.targets, {"percentage": medium})
@@ -82,8 +83,11 @@ def matches(state, expected, now):
         return state.state == "off"
     if action.service.startswith("fan."):
         pct = action.data.get("percentage")
-        actual = value(state.attributes.get("percentage"))
-        return state.state == "on" and (pct is None or (actual is not None and abs(actual - pct) <= 1))
+        if state.state != "on" or pct is None:
+            return state.state == "on"
+        speeds = _speeds(state)
+        actual = _current(state, speeds) if speeds else None
+        return actual is not None and abs(actual - pct) <= 1
     if action.service == "humidifier.set_humidity":
         return state.state == "on" and state.attributes.get("humidity") == action.data["humidity"]
     if action.service == "cover.set_cover_position":

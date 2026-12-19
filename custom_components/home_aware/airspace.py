@@ -104,7 +104,9 @@ def read_airspace(room, now):
     graph = spatial.topology(room.manager)
     mapped = graph and room.area in graph.volumes
     if mapped:
-        blocked = {area for area, peer in graph.rooms.items() if _doors(peer) in ("closed", "unknown")}
+        # An unloaded intermediary cannot vouch for its local door contacts.
+        blocked = {area for area in graph.volumes
+                   if (peer := graph.rooms.get(area)) is None or _doors(peer) in ("closed", "unknown")}
         reachable = graph.routes(room.area, now, blocked=blocked)
     borrowed = connected = separated = False
     for peer in room.manager.rooms.values():

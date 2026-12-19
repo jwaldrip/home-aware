@@ -85,6 +85,25 @@ class TestSpatialAir(AtlasCase, AirCase):
         self.clock = self.hass.states.get(CONTACT).last_reported.timestamp() + 3601
         self.assertEqual(route(), [])
 
+    async def test_unloading_a_gated_intermediate_cannot_start_filtration(self):
+        source = await self.source(25)
+        self.set(DOOR, "off", OPEN)
+        hall = await self.add_room("Landing", {"presence": [PRESENCE], "shared_air": {
+            "airspace": "Downstairs", "doors": [DOOR]}})
+        study = await self.member(doors=())
+        await self.map_rooms(source, hall, study, links=[link(kind="opening"), link("b", "c", "stairs")])
+        await self.enable(study, "purifier")
+        await self.hass.config_entries.async_unload(hall.entry.entry_id)
+        await self.advance(0, study)
+        self.assertIsNone(study.air.pm25)
+        self.assertFalse(self.calls)
+        await self.hass.config_entries.async_setup(hall.entry.entry_id)
+        await self.settle()
+        self.assertFalse(self.calls)
+        self.set(DOOR, "on", OPEN)
+        await self.settle()
+        self.assertEqual(self.speed(), 100)
+
     async def test_disabled_or_missing_topology_keeps_legacy_sharing(self):
         source = await self.source(20)
         target = await self.member(doors=())
@@ -200,6 +219,18 @@ class TestSpatialEquipment(AtlasCase, CoreCase):
             self.assertEqual(self.decision(room, "lighting")["parameters"]["brightness_pct"], expected)
         self.assertFalse(self.calls)
 
+    async def test_restored_off_does_not_clear_a_neighbors_sleep_guard(self):
+        self.set(LIGHT, "off", MODES)
+        self.set(BED, "off", {"restored": True})
+        room = await self.add_room("Landing", {"presence": [MOTION], "lights": [LIGHT]})
+        peer = await self.add_room("Bedroom", {"presence": [PRESENCE], "sleep": [BED]})
+        await self.map_rooms(room, peer)
+        self.set(MOTION, "on")
+        await self.settle()
+        self.assertIsNone(peer.comfort_sleep())
+        self.assertEqual(self.decision(room, "lighting")["parameters"]["brightness_pct"], 10)
+        self.assertFalse(self.calls)
+
     async def test_bedtime_tick_can_only_dim_lit_bulbs(self):
         self.record("light", ["turn_on", "turn_off"])
         dim = "light.dim"
@@ -244,6 +275,9 @@ class TestSpatialEquipment(AtlasCase, CoreCase):
         await self.settle()
         self.assertTrue(room.vacancy_cancel)
         self.assertFalse(self.calls, "A contact change cannot start a fan during the vacancy delay")
+        await self.map_rooms(room, peer, active=False)
+        self.assertFalse(self.calls, "Removing the topology cannot manufacture live presence")
+        await self.map_rooms(room, peer)
         self.set(MOTION, "on")
         self.set(CONTACT, "on", OPEN)
         self.set(OTHER, "65", TEMPERATURE)
@@ -261,6 +295,23 @@ class TestSpatialEquipment(AtlasCase, CoreCase):
         await self.settle()
         self.assertTrue(room.held("fan"))
         self.assertEqual(len(self.calls), 1)
+
+    async def test_connected_fan_can_step_up_from_preset_only_feedback(self):
+        self.set("fan.ceiling", "on", {**FAN, "percentage": None, "preset_mode": "low"})
+        self.record("fan", ["set_percentage"])
+        room = await self.add_room("Study", {"presence": [PRESENCE], "comfort": {
+            "temperature": [TEMP], "fan": "fan.ceiling"}})
+        peer = await self.add_room("Hall", {"presence": [PRESENCE], "comfort": {"temperature": [OTHER]}})
+        await self.map_rooms(room, peer)
+        self.assertEqual(self.decision(room, "fan")["parameters"], {"percentage": 66})
+        await self.enable(room, "fan")
+        room.tick(None)
+        await self.settle()
+        self.assertEqual([c.data["percentage"] for c in self.calls], [66])
+        self.set("fan.ceiling", "on", {**FAN, "percentage": None, "preset_mode": "medium"},
+                 context=self.calls[0].context)
+        await self.settle()
+        self.assertFalse(room.held("fan"))
 
     async def test_vent_priority_increases_flow_without_ever_closing(self):
         self.record("cover", ["set_cover_position", "close_cover"])

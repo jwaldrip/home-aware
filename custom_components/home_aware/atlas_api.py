@@ -11,7 +11,7 @@ from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Context, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_track_state_change_event, async_track_state_report_event
 
 from .atlas import URL, _digest, empty
 from .atlas_mapping import propose, validate_edit, validate_membership
@@ -22,6 +22,8 @@ from .lighting import safe_targets
 
 _PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 _IDENTIFY_SECONDS = 2
+_TURN_ON_TIMEOUT = 4
+_LATE_READBACK = 6
 
 
 def _admin(func):
@@ -193,14 +195,25 @@ class Identify(PrivateView):
         hass = self.atlas.hass
         stop, seen = asyncio.Event(), asyncio.Event()
         external = False
+        interventions = set()
 
         @callback
         def called(event):
-            nonlocal external
+            # Core announces calls before permission checks and execution.
+            # Wait for feedback before treating a request as a manual takeover.
             if (event.context.id != ctx.id and event.data["domain"] in ("light", "scene", "homeassistant")
                     and eid in service_targets(hass, event.data)):
+                interventions.add(event.context.id)
+
+        @callback
+        def repeated(event):
+            nonlocal external
+            # A successful command can report the exact same state. In this
+            # case Core carries its context on the event, not the state.
+            if event.context.id in interventions:
                 external = True
                 stop.set()
+                seen.set()
 
         @callback
         def changed(event):
@@ -209,29 +222,38 @@ class Identify(PrivateView):
             if not state or state.state != "on" or state.context.id != ctx.id:
                 external = True
                 stop.set()
-            else:
-                seen.set()
+            seen.set()
 
         @callback
         def stopping(event):
             stop.set()
+            seen.set()
 
         listeners = [hass.bus.async_listen(EVENT_CALL_SERVICE, called),
                      async_track_state_change_event(hass, (eid,), changed),
+                     async_track_state_report_event(hass, (eid,), repeated),
                      hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stopping)]
         try:
             if not self.eligible(eid):
                 raise HomeAssistantError("Light changed during identification")
-            async with asyncio.timeout(4):
-                await hass.services.async_call("light", "turn_on", {"entity_id": eid}, context=ctx, blocking=True)
-                await seen.wait()
+            try:
+                async with asyncio.timeout(_TURN_ON_TIMEOUT):
+                    await hass.services.async_call("light", "turn_on", {"entity_id": eid}, context=ctx, blocking=True)
+                    await seen.wait()
+            except (HomeAssistantError, TimeoutError):
+                # A device may have accepted the command before a timeout.
+                # Keep ownership and cleanup armed, but never claim success.
+                if not seen.is_set():
+                    async with asyncio.timeout(_LATE_READBACK):
+                        await seen.wait()
+                raise
             try:
                 async with asyncio.timeout(_IDENTIFY_SECONDS):
                     await stop.wait()
             except TimeoutError:
                 pass
-            if external:
-                raise HomeAssistantError("Manual change during identification")
+            if external or hass.is_stopping:
+                raise HomeAssistantError("Light identification interrupted")
         finally:
             try:
                 state = hass.states.get(eid)

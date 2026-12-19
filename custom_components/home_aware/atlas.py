@@ -4,6 +4,7 @@ import asyncio
 from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
+import re
 from time import time
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
@@ -47,6 +48,8 @@ class Atlas:
 
     async def setup(self):
         self.settings = await self.store.async_load() or empty()
+        if not self.hass.config.safe_mode:
+            await self.hass.async_add_executor_job(self._prune, _digest(self.settings))
         if "http" in self.hass.config.components:
             from .atlas_api import register
             register(self)
@@ -133,6 +136,15 @@ class Atlas:
     def _path(self, digest):
         return self.folder / f"{digest}.splat"
 
+    def _prune(self, keep):
+        """Remove only our staging file and scenes no longer referenced by the store."""
+        if not self.folder.is_dir():
+            return
+        for path in self.folder.iterdir():
+            match = re.fullmatch(r"([a-f0-9]{64})\.splat", path.name)
+            if path.name == "incoming" or (match and match[1] != keep):
+                path.unlink(missing_ok=True)
+
     def _stage(self, data, digest):
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         temp = self.folder / "incoming"
@@ -165,8 +177,17 @@ class Atlas:
         """Called under lock. Publish the new revision only after durable write and readback."""
         old = self.settings
         new = {**settings, "revision": old["revision"] + 1}
-        await self.store.async_save(new)
-        if (await self.store.async_load() or {}).get("revision") != new["revision"]:
+        if self.hass.is_stopping:
+            raise OSError("Home Assistant is stopping")
+        try:
+            await self.store.async_save(new)
+        except OSError:
+            committed = await self.store.async_load() or {}
+            await self.hass.async_add_executor_job(self._prune, _digest(committed))
+            raise
+        committed = await self.store.async_load() or {}
+        if committed.get("revision") != new["revision"]:
+            await self.hass.async_add_executor_job(self._prune, _digest(committed))
             raise OSError("Layout could not be saved")
         self.settings = new
         self.recent.clear()
@@ -175,8 +196,8 @@ class Atlas:
         self.refresh()
         if new["model"] is None:
             self._notify()
-        if (digest := _digest(old)) and digest != _digest(new):
-            await self.hass.async_add_executor_job(self._path(digest).unlink, True)
+        if new["model"] is None or _digest(old) != _digest(new):
+            await self.hass.async_add_executor_job(self._prune, _digest(new))
 
     async def remove(self):
         async with self.lock:

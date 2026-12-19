@@ -13,9 +13,10 @@ import zipfile
 from aiohttp import ClientSession
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_READ_ONLY
 from homeassistant.core import Context
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.home_aware.atlas import URL
+from custom_components.home_aware.atlas import Atlas, URL
 from harness import CoreCase
 from test_entry import LIGHT, MODES, MOTION
 
@@ -133,6 +134,27 @@ class TestAtlas(CoreCase):
         self.assertFalse(self.calls)
         print("atlas_import=1 anonymous=401 guest=403 scene=match calls=0")
 
+    async def test_private_assets_reconcile_against_the_committed_layout(self):
+        with patch.object(type(self.atlas.store), "async_save", return_value=None):
+            await self.request("POST", "?rev=0", data=package(), status=503)
+        self.assertFalse(list(self.atlas.folder.iterdir()))
+        payload = await self.request("POST", "?rev=0", data=package())
+        live = self.atlas.folder / (sha256(SPLAT).hexdigest() + ".splat")
+        stale = self.atlas.folder / ("0" * 64 + ".splat")
+        pending = self.atlas.folder / "incoming"
+        other = self.atlas.folder / "unrelated.txt"
+        for path in (stale, pending, other):
+            path.write_bytes(b"old")
+        recovered = Atlas(self.study.manager)
+        with patch("custom_components.home_aware.atlas_api.register"):
+            await recovered.setup()
+        self.addCleanup(recovered._stop, None)
+        self.assertEqual(recovered.settings["revision"], payload["revision"])
+        self.assertEqual(set(self.atlas.folder.iterdir()), {live, other})
+        stale.write_bytes(b"old")
+        await self.request("DELETE", "?rev=1")
+        self.assertEqual(set(self.atlas.folder.iterdir()), {other})
+
     async def test_invalid_changes_are_not_saved(self):
         for raw in (b"not a zip", package(other="../outside"), package(other="frames/photo.jpg")):
             await self.request("POST", "?rev=0", status=400, data=raw)
@@ -188,6 +210,55 @@ class TestAtlas(CoreCase):
         self.assertTrue(self.hass.states.is_state(LIGHT, "off"))
         self.assertEqual([call.service for call in self.calls], ["turn_on", "turn_off"])
         self.assertTrue(self.study.held("lighting"))
+
+    async def test_failed_intervention_does_not_abandon_the_pulse(self):
+        started = asyncio.Event()
+
+        def feedback(call):
+            if call.context.user_id == "other":
+                raise HomeAssistantError("Request refused")
+            self._feedback(call)
+            started.set()
+
+        self.record("light", ["turn_on"], feedback)
+        self.enterContext(patch("custom_components.home_aware.atlas_api._IDENTIFY_SECONDS", 0.2))
+        async with asyncio.timeout(5):
+            task = asyncio.create_task(self.request("POST", "/identify", json={"entity_id": LIGHT}, status=202))
+            await started.wait()
+            with self.assertRaises(HomeAssistantError):
+                await self.hass.services.async_call("light", "turn_on", {"entity_id": LIGHT},
+                                                    context=Context(user_id="other"), blocking=True)
+            await task
+        self.assertTrue(self.hass.states.is_state(LIGHT, "off"))
+        self.assertEqual([c.service for c in self.calls], ["turn_on", "turn_on", "turn_off"])
+
+    async def test_same_state_user_feedback_takes_ownership(self):
+        started = asyncio.Event()
+
+        def feedback(call):
+            self._feedback(call)
+            started.set()
+
+        self.record("light", ["turn_on"], feedback)
+        async with asyncio.timeout(5):
+            task = asyncio.create_task(self.request("POST", "/identify", json={"entity_id": LIGHT}, status=409))
+            await started.wait()
+            await self.hass.services.async_call("light", "turn_on", {"entity_id": LIGHT},
+                                                context=Context(user_id="other"), blocking=True)
+            await task
+        self.assertTrue(self.hass.states.is_state(LIGHT, "on"))
+        self.assertEqual([c.service for c in self.calls], ["turn_on", "turn_on"])
+
+    async def test_delayed_on_is_restored_without_claiming_success(self):
+        def delayed(call):
+            self.hass.loop.call_later(0.05, self._feedback, call)
+
+        self.record("light", ["turn_on"], delayed)
+        with patch("custom_components.home_aware.atlas_api._TURN_ON_TIMEOUT", 0):
+            await self.request("POST", "/identify", json={"entity_id": LIGHT}, status=409)
+        self.assertTrue(self.hass.states.is_state(LIGHT, "off"))
+        self.assertEqual([c.service for c in self.calls], ["turn_on", "turn_off"])
+        self.assertFalse(self.atlas.identifying)
 
     async def test_manual_change_preempts_identification(self):
         started = asyncio.Event()

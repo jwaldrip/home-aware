@@ -208,8 +208,12 @@ class Awareness:
                 if signal is None:
                     stay = None
             return stay
-        bed = self.room.signal("sleep")
-        if bed is True or not (eid := cfg.get("sleep_source")):
-            return bed
-        sound = self._sleep_signal(eid, self.room.hass.states.get(eid))
-        return bed if sound is False else sound
+        # Restored bed reports are no more current than restored sound reports.
+        asleep = False
+        for eid in self._sources:
+            signal = self._sleep_signal(eid, self.room.hass.states.get(eid))
+            if signal is True:
+                return True
+            if signal is None:
+                asleep = None
+        return asleep
