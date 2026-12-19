@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, time, timedelta
 
-from .common import local_time, valid
+from .common import local_clock, local_time, valid
 
 _DAY = timedelta(days=1)
 
@@ -141,11 +141,14 @@ class Awareness:
         if not self._start or self._gate("bedtime_when") is not True:
             return False
         now = self._local()
-        start = now.replace(hour=self._start.hour, minute=self._start.minute, second=self._start.second,
-                            microsecond=0)
-        if start < now:
-            start += _DAY
-        return 0 < (start - now).total_seconds() <= minutes * 60
+        day = now.date() if now.time() < self._start else now.date() + _DAY
+        start = local_clock(day, self.room.cfg["bedtime"], now.tzinfo)
+        return start is not None and 0 < start.timestamp() - now.timestamp() <= minutes * 60
+
+    def sleep_window(self):
+        """Identify a scheduled night across midnight or an unscheduled sleep signal."""
+        end = self._night_end(self._local())
+        return end.isoformat() if end else "signal"
 
     def night(self) -> bool:
         if not self._start:

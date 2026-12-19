@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 
 from . import equipment
 from .air import advisories, ventilation
-from .airspace import read_airspace
+from .airspace import AirInputs, read_airspace
 from .awareness import Awareness
 from .common import changes_thermostat, service_targets, valid
 from .const import AIR_DEFAULTS, DOMAIN, LIGHTING
@@ -52,9 +52,7 @@ class Room:
         self.environment_pending = None
         self.metrics = {metric: None for metric in METRICS if self.cfg.get(metric)}
         self.air_key = self.cfg.get("airspace", "").casefold()
-        self.shared_inputs = set(self.cfg.get("pm25", ())) | set(self.cfg.get("doors", ()))
-        if cooking := self.cfg.get("cooking"):
-            self.shared_inputs.add(cooking)
+        self.air_inputs = AirInputs(self)
         self.advice = []
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}", atomic_writes=True)
         self.subscribers = set()
@@ -126,7 +124,8 @@ class Room:
         watched = {eid for key in ("presence", "sleep", "buttons", "protected", "lights", "bulbs", *self.metrics)
                    for eid in self.cfg.get(key, ())}
         watched.update(self.equipment)
-        watched.update(self.shared_inputs)
+        watched.update(self.air_inputs.shared)
+        self.air_inputs.start()
         watched.update(self.cfg.get("outdoor_pm25", ()))
         watched.update(self.awareness.watched)
         if self.wake:
@@ -183,7 +182,10 @@ class Room:
         self.metric_unit = self.hass.config.units.temperature_unit
         now = self.now()
         for metric in self.metrics:
-            self.metrics[metric] = measure(self.hass, metric, self.cfg[metric], now)
+            ids = self.cfg[metric]
+            if self.air_inputs.pending and metric in ("pm25", "co2", "voc"):
+                ids = [eid for eid in ids if eid not in self.air_inputs.pending]
+            self.metrics[metric] = measure(self.hass, metric, ids, now)
         self.advice = advisories(self.metrics.get("co2"), self.metrics.get("voc"),
                                  self.cfg["co2_limit"], self.cfg["voc_limit"])
         if self.filtration or self.air_key:
@@ -194,7 +196,7 @@ class Room:
             outdoor = None
             incomplete = False
             for eid in sources:
-                sample = measure(self.hass, "pm25", (eid,), now)
+                sample = self.air_inputs.particles((eid,), now)
                 if sample is None:
                     incomplete = True
                 elif outdoor is None or sample > outdoor:
@@ -369,8 +371,7 @@ class Room:
             return
         eid, old, new = (event.data[k] for k in ("entity_id", "old_state", "new_state"))
         self.awareness.changed(eid, old, new)
-        if eid in self.shared_inputs:
-            self.manager.share_changed(self)
+        self.air_inputs.changed(eid, old, new)
         if self.wake:
             self.wake.changed(eid, old, new)
         if eid in self.cfg.get("buttons", ()):
@@ -396,10 +397,11 @@ class Room:
                             self.corrections.manual(eid, previous, new)
                         self.observe_light(eid, new)
                     elif self.equipment[eid] == "purifier":
-                        if equipment.matches(new, self.expected.get(eid), self.now()):
+                        pending = self.expected.get(eid)
+                        if self.filtration.matches(new, pending) and equipment.matches(new, pending, self.now()):
                             self.filtration.confirmed(new, self.expected.pop(eid)[2])
                         else:
-                            self.filtration.corrections.manual(previous, new)
+                            self.filtration.manual(previous, new)
                             self.pause("purifier", eid)
                     elif not equipment.matches(new, self.expected.get(eid), self.now()):
                         self.pause(self.equipment[eid], eid)
@@ -515,8 +517,9 @@ class Room:
         ctx = Context()
         if scope == CLIMATE:
             self.zone.own_context = ctx.id
+        timeout = 90 if scope in ("blind", "vent") else 30 if scope == "purifier" else 15
         for eid in plan.targets:
-            self.expected[eid] = (ctx.id, now + (90 if scope in ("blind", "vent") else 15), plan)
+            self.expected[eid] = (ctx.id, now + timeout, plan)
             if scope in (LIGHTING, "wake"):
                 self.light_owner[eid] = scope
         self.last[scope] = now
@@ -546,6 +549,13 @@ class Room:
                     self.pause(scope, "service_failed")
         else:
             if not self.closed and self.active.get(scope) and not self.held(scope):
+                if scope == "purifier":
+                    # Some units publish their new state after the service returns.
+                    eid = plan.targets[0]
+                    if eid in self.expected:
+                        self.expected[eid] = (ctx.id, self.now() + 15, plan)
+                    # A door or bedtime may have changed while this job was busy.
+                    self.schedule_environment()
                 self.report(scope, "sent", **detail)
                 if scope == LIGHTING and service == "turn_on" and self.occupied is False:
                     self.schedule("exit")

@@ -57,6 +57,7 @@ def validate_room(hass, cfg, current=None):
         if other.entry_id == current:
             continue
         if other.data.get("kind") == HVAC_ZONE:
+            validate_cooking(hass, room.get("cooking"), other.data)
             validate_binding(room, current in other.options["rooms"], other.data["thermostat"])
             continue
         other_cfg = flatten(other.options)

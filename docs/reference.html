@@ -191,11 +191,11 @@
             <tr><th scope="row">Manual hold</th><td>60 min, a setting; 0 holds until vacancy</td></tr>
             <tr><th scope="row">Lighting adjustment</th><td>every 5 minutes while occupied</td></tr>
             <tr><th scope="row">Evaluation tick</th><td>every 30&nbsp;s, plus every relevant state change</td></tr>
-            <tr><th scope="row">Recognizing its own change</th><td>15&nbsp;s; 90&nbsp;s for blinds and vents</td></tr>
+            <tr><th scope="row">Recognizing its own change</th><td>15&nbsp;s; 90&nbsp;s for blinds and vents. A purifier can confirm with its own command context during the service and up to 15&nbsp;s after it returns. Anonymous echoes and advice need feedback within 15&nbsp;s of dispatch.</td></tr>
             <tr><th scope="row">Command timeout</th><td>30&nbsp;s, then a hold with <code>service_failed</code></td></tr>
             <tr><th scope="row">Oldest usable reading</th><td>1 hour, for sensors and the thermostat</td></tr>
             <tr><th scope="row">Wait between commands</th><td>fan 5 min, humidity equipment 15 min, blind 15 min, vent 15 min</td></tr>
-            <tr><th scope="row">Purifier</th><td>10 min normally, 1 min for increases in a zone, cooking boost or sleep exception. Bedtime reductions and ending a run without a source can be immediate.</td></tr>
+            <tr><th scope="row">Purifier</th><td>10 min normally, 1 min for increases in a connected zone, cooking boost or sleep exception. Bedtime reductions and ending a shared or scheduled run without a source can be immediate.</td></tr>
             <tr><th scope="row">Air suggestions</th><td>Speed changes within 10 min of confirmed operation, stable for 2 min, consistent on at least 3 dates in 14 days.</td></tr>
             <tr><th scope="row">Gentle adjustments</th><td>15 min apart, at most 24 in 24 hours. A safety handoff does not wait.</td></tr>
             <tr><th scope="row">Forced starts</th><td>3 min confirmed demand, 10 min rest after stopping, up to 24 starts in 24 hours. Maximum run: 2 hours.</td></tr>

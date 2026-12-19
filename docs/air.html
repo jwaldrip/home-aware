@@ -252,7 +252,7 @@
       <ul class="notes">
         <li>Rooms join a zone by name alone. <code>Main floor</code>, <code>main floor</code> and <code>Main floor </code> are the same zone. An empty name keeps the room standalone, exactly as before.</li>
         <li>A connected room's purifier uses the highest PM2.5 among itself and the other connected, loaded rooms of its zone that map a PM2.5 sensor. Its decision reads <code>basis: airspace</code> and names the room the reading came from in <code>source</code>.</li>
-        <li>Only fresh readings count: a PM2.5 sensor in µg/m³, inside 0 to 2000, updated within the last hour, and never a state restored after a restart.</li>
+        <li>Use a PM2.5 sensor in µg/m³. Home Aware ignores readings outside 0 to 2000, reports older than an hour and states marked as restored. For MQTT air inputs it waits for a second report or a change of value after setup or reconnection. Check the device's reporting interval: Home Assistant can report a value without a new physical measurement.</li>
         <li>An isolated room uses its own reading (<code>basis: isolated</code>) and a standalone room uses its own (<code>basis: local</code>). The room's own PM2.5 measurement sensor always shows only its own sensors.</li>
         <li>Each room keeps its own target, hold, bedtime and sleep. A connected room with a target of 15 does not start for a reading of 12, even when the room it came from has a target of 10.</li>
         <li>Map each monitor once per zone. The form refuses the same PM2.5 sensor in two rooms of one zone, because the copy would carry its reading past a closed door. An outdoor sensor can never be an indoor one, in this room or another.</li>
@@ -291,8 +291,8 @@
       <h3>Maximum purifier speed during sleep</h3>
       <ul class="notes">
         <li>Off turns the purifier off for the night (<code>sleep_off</code>). Low and Medium let it run as the reading asks, never faster than the cap (<code>sleep_cap</code>). Low is the default, as in 0.2.</li>
-        <li>When the room falls asleep, a confirmed run that Home Aware set while the room was awake comes down to the cap at once, without the usual wait. Once the room is asleep, every later change waits the usual 10 minutes.</li>
-        <li>While sleep is unknown, a purifier is never started or sped up.</li>
+        <li>A confirmed run drops to the cap at bedtime or when the high-particle exception ends. Ordinary reductions while the room is already quiet still wait 10 minutes.</li>
+        <li>While sleep is unknown, a purifier is never started or sped up. An active scheduled bedtime can still quiet a run Home Aware controls.</li>
       </ul>
       <h3>Lift sleep cap at PM2.5</h3>
       <ul class="notes">
@@ -349,9 +349,9 @@
       <h2 id="timing">Control, holds and timing</h2>
       <ul class="notes">
         <li>Purifier control is the room's existing switch and still starts off. While it is off, the decision only proposes. Nothing here adds a switch for the zone.</li>
-        <li>The purifier waits 10 minutes between its own commands. It waits 1 minute instead when a room in a zone, cooking or a lifted sleep cap calls for a start or a faster speed, so a pan on the stove is met quickly.</li>
+        <li>The purifier normally waits 10 minutes between commands. A connected zone, cooking boost or lifted sleep cap can request a start or speed increase after 1 minute. An isolated room keeps its own timing.</li>
         <li>When the room falls asleep, a confirmed run Home Aware set while the room was awake comes down to the sleep cap at once. Once the room is asleep and capped, other changes, turning off for clean air included, wait the usual 10 minutes.</li>
-        <li>When every reading disappears, Home Aware ends a confirmed run it started, at once: <code>preclean_complete</code> for a pre-clean run, <code>air_source_lost</code> for a run on a reading borrowed from the zone. Without a reading it never turns off a purifier someone else turned on.</li>
+        <li>Without a reading, Home Aware ends a confirmed run it started for a schedule (<code>preclean_complete</code>) or a borrowed reading (<code>air_source_lost</code>). Losing only a local monitor does not mean the air is clean. A scheduled bedtime can still quiet an automatic run.</li>
         <li>With a valid reading, a running purifier that is not held is regulated like any other, whoever turned it on.</li>
         <li>A change to the purifier that Home Aware did not make, or did not see confirmed, holds the room's purifier for the room's manual hold, 60 minutes by default. While it is held, Home Aware sends it nothing. Resume automation ends the hold.</li>
       </ul>
@@ -616,19 +616,23 @@
         m.inException = exception;
         attrs.regime = asleep ? (exception ? "sleep_exception" : "sleep") : cook ? "cooking" : preclean ? "preclean" : "awake";
         let reason, call, dwell = 600;
+        const borrowed = reading.source !== room.name || (cook && !cookingOwn[k]);
         const run = m.run && fan.on ? m.run : null;
-        if (pm === null && !preclean && run && run.started && (key || c.preclean)) {
-          [reason, call] = stop(fan, run.scheduled || !key ? "preclean_complete" : "air_source_lost");
+        if (pm === null && !preclean && run && run.started && (run.borrowed || run.regime === "preclean")) {
+          [reason, call] = stop(fan, run.regime === "preclean" ? "preclean_complete" : "air_source_lost");
           dwell = 0;
         } else if (pm === null && fan.on && !run) {
           [reason, call] = ["missing_pm25_or_target", null];
         } else {
           [reason, call] = planPurifier(fan, pm, c.target, asleep, { sleepSpeed: c.sleep_speed, exception: exception ? c.exception : 0, preclean, cooking: cook });
           if (asleep && !exception && run && call === null) [reason, call] = capPurifier(fan, c.sleep_speed);
-          // Only a confirmed run set while awake comes down at once when the room falls asleep.
-          if (call && run && run.awake && asleep && !exception && (call.service === "fan.turn_off" || reason === "sleep_cap")) dwell = 0;
-          else if (call && (key || cook || exception)
-                   && (call.service === "fan.turn_on" || (call.service === "fan.set_percentage" && call.data.percentage > (fan.on ? fan.pct : 0)))) dwell = 60;
+          if (!call && run && pm !== null) {
+            run.borrowed = borrowed;
+            run.regime = attrs.regime;
+          }
+          const rising = call && (call.service === "fan.turn_on" || (call.service === "fan.set_percentage" && call.data.percentage > fan.pct));
+          if (rising && (reading.basis === "airspace" || cook || exception)) dwell = 60;
+          else if (call && !rising && run && run.regime !== "sleep" && attrs.regime === "sleep") dwell = 0;
         }
         if (!call) return { state: "idle", reason, attrs, call: null };
         const verb = call.service.split(".")[1];
@@ -638,8 +642,8 @@
         if (call.service === "fan.turn_off") { fan.on = false; fan.pct = 0; m.run = null; }
         else {
           fan.on = true; fan.pct = call.data.percentage;
-          const scheduled = call.service === "fan.turn_on" ? reason === "preclean" : Boolean(m.run && m.run.scheduled);
-          m.run = { started: call.service === "fan.turn_on" || Boolean(m.run && m.run.started), percentage: fan.pct, awake: !asleep, scheduled };
+          m.run = { started: call.service === "fan.turn_on" || Boolean(m.run && m.run.started),
+            borrowed, regime: attrs.regime };
         }
         sent += 1;
         return { state: "sent", reason, attrs, call, wrote: true };

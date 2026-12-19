@@ -7,7 +7,7 @@ from homeassistant.helpers import selector
 
 from .common import valid, value
 from .const import DOMAIN, HVAC_ZONE
-from .forms import entities, flatten, normalize_times, number, reject_feedback
+from .forms import entities, flatten, normalize_times, number, reject_feedback, validate_cooking
 from .measurements import convert
 
 
@@ -85,7 +85,9 @@ def validate_zone(hass, rooms, thermostat, cfg, current):
             if members.intersection(other.options["rooms"]):
                 raise ValueError("zone_overlap")
         else:
-            validate_binding(flatten(other.options), other.entry_id in members, thermostat)
+            room = flatten(other.options)
+            validate_cooking(hass, room.get("cooking"), {"thermostat": thermostat})
+            validate_binding(room, other.entry_id in members, thermostat)
     normalize_times(cfg, "start", "end")
     if cfg["start"] == cfg["end"]:
         raise ValueError("invalid_window")

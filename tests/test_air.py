@@ -39,6 +39,8 @@ class TestFan(unittest.TestCase):
                     self.assertEqual(proposal, Action("fan.turn_on", ("fan.ceiling",), {"percentage": pct}))
 
     def test_speed_readback_hysteresis_and_sleep(self):
+        self.assertEqual(plan_fan(fan(), 28, 25, True, True, "°C"),
+                         ("sleep_cap", Action("fan.turn_on", ("fan.ceiling",), {"percentage": 33})))
         running = fan("on", percentage=67, preset_mode="Medium", percentage_step=100 / 3)
         self.assertIsNone(plan_fan(running, 25.8, 25, True, False, "°C")[1])
         self.assertIsNone(plan_fan(running, 26.3, 25, True, False, "°C")[1])

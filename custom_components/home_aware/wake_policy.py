@@ -4,15 +4,7 @@ from datetime import date, datetime, time, timedelta
 
 from homeassistant.const import WEEKDAYS
 
-from .common import valid, value
-
-
-def _clock(day, wall, zone):
-    """Use the first occurrence of a repeated clock time. Skip a nonexistent one."""
-    local = datetime.combine(day, time.fromisoformat(wall), zone)
-    if datetime.fromtimestamp(local.timestamp(), zone) != local:
-        return None
-    return local
+from .common import local_clock, valid, value
 
 
 def calendar_starts(response, eid, rows, today, zone):
@@ -48,7 +40,7 @@ def calendar_starts(response, eid, rows, today, zone):
                     if not (wall := row.get("all_day_start")):
                         skipped[key] = "untimed"
                         continue
-                    if (at := _clock(day, wall, zone)) is None:
+                    if (at := local_clock(day, wall, zone)) is None:
                         skipped[key] = "clock_gap"
                         continue
                 if at.time() < time.fromisoformat(row.get("earliest", "04:00:00")):
@@ -79,7 +71,7 @@ def wake_time(hass, row, day, zone, stay, source):
     if at is None:
         if status in ("too_early", "clock_gap") or not (fallback := row.get("fallback")):
             return status, None
-        if (wake := _clock(day, fallback, zone)) is None:
+        if (wake := local_clock(day, fallback, zone)) is None:
             return "clock_gap", None
         return status, wake
     travel = row.get("travel_minutes", 0)
@@ -91,8 +83,8 @@ def wake_time(hass, row, day, zone, stay, source):
             return "travel_unavailable", None
     # Durations elapse on the timeline, including across a DST transition.
     seconds = (row.get("ready_minutes", 0) + travel) * 60
-    lower = _clock(day, row.get("earliest", "04:00:00"), zone)
-    upper = _clock(day, row.get("latest", "11:00:00"), zone)
+    lower = local_clock(day, row.get("earliest", "04:00:00"), zone)
+    upper = local_clock(day, row.get("latest", "11:00:00"), zone)
     if lower is None or upper is None:
         return "clock_gap", None
     wake = min(upper.timestamp(), max(lower.timestamp(), at.timestamp() - seconds))
