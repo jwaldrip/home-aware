@@ -49,6 +49,21 @@ class TestAwareness(unittest.TestCase):
         self.states[eid] = new = State(eid, state, attrs)
         self.awareness.changed(eid, old, new)
 
+    def test_preclean_uses_elapsed_time_at_clock_changes(self):
+        self.start(bedtime="03:05:00", night_end="08:00:00")
+        self.at("2026-03-08T01:34:59-06:00")
+        self.assertFalse(self.awareness.before_bedtime(30))
+        self.at("2026-03-08T01:35:00-06:00")
+        self.assertTrue(self.awareness.before_bedtime(30))
+        self.start(bedtime="02:05:00", night_end="08:00:00")
+        self.assertFalse(self.awareness.before_bedtime(60))  # Clock skips this bedtime.
+        self.at("2026-11-01T01:35:00-05:00")
+        self.assertFalse(self.awareness.before_bedtime(30))
+        self.at("2026-11-01T01:35:00-06:00")
+        self.assertTrue(self.awareness.before_bedtime(30))
+        self.start(bedtime="01:55:00", night_end="08:00:00")
+        self.assertFalse(self.awareness.before_bedtime(30))  # First occurrence passed.
+
     def test_sustain_never_starts_occupancy_or_extends_itself(self):
         self.start(pulse=[DOOR], sustain=[TASK], activity_limit=2)
         self.change(TASK, "on")

@@ -75,7 +75,7 @@ If you consistently correct the brightness or color temperature on at least thre
 | Gentle thermostat | Adjust one setpoint within 3 °F (1.67 °C) of your setting | Switch HVAC mode, fan mode or presets |
 | Forced zone | Select heat, cool or off and set one target after confirming the mode | Set a dual range, change fan mode or select a preset |
 | Circulation fan | Run from the upper comfort limit at three speeds, slowest during sleep, off when the room empties | Use a special preset or start in an empty room |
-| Purifier | Run at the PM2.5 target, faster at 1.5 and 2 times the target, stop at 80% of it | Respond to carbon dioxide or VOC readings |
+| Purifier | Filter by local or shared PM2.5, boost while cooking, pre-clean before bed and limit noise during sleep | Use CO₂, VOC or outdoor PM2.5 to set speed |
 | Humidity equipment | Move the target of a running humidifier or dehumidifier into your range | Switch it on or off or change its mode |
 | Blind | In daytime, go to the hot-room position when too warm and open fully when too cool | Move while anyone sleeps or the sleep state is unknown |
 | Supply vent | Open a damper for matching heating or cooling | Close a damper |
@@ -93,9 +93,17 @@ For each plan, subtract preparation and travel from the event start. The earlies
 
 Choose **Add an HVAC zone**, name it, select a thermostat and check the rooms it serves. Give one room priority all day or during a daily window. Every member's temperature constrains the decision, even when the room is empty. [Try the zone simulator](https://jwaldrip.github.io/home-aware/zones.html) before enabling control.
 
+## Air quality zones
+
+Give the kitchen and dining room the same air quality zone name. Map the monitor in the kitchen only. Both rooms can now use its PM2.5 reading, even if the dining room has just a purifier. Each room keeps its own **Purifier control** switch, target and sleep settings. A room with door contacts shares only while at least one door reports open.
+
+Set an optional cooking signal to boost filtration when particles reach the kitchen target. Bedrooms can pre-clean before their own bedtime, even without a monitor. Pick a sleep speed limit and, separately, the particle level that may override it. Repeated manual changes can produce **Air suggestions**. Only you can apply them.
+
+An outdoor PM2.5 reading can change **Ventilation advisory** to `keep_closed` without hiding an indoor CO₂ or VOC warning. [Try the air quality simulator](https://jwaldrip.github.io/home-aware/air.html).
+
 ## Install
 
-Home Aware 0.2.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
+Home Aware 0.3.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
 
 1. Under **Settings > Marketplace**, install `https://github.com/jwaldrip/home-aware` as an integration, or use the [Add to Home Assistant link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&repository=home-aware&category=integration). Restart Home Assistant when prompted.
 2. Under **Settings > Devices & services**, add the [Home Aware integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=home_aware) and pick the room's area.
@@ -135,7 +143,8 @@ The [questions and limits](https://jwaldrip.github.io/home-aware/faq.html) page 
 - [Nights and mornings](https://jwaldrip.github.io/home-aware/nights.html): bedtime, sleep, wake plans, the light fade-in and the alarm script
 - [Comfort](https://jwaldrip.github.io/home-aware/comfort.html): thermostats, fans, purifiers, humidity, blinds and vents
 - [HVAC zones](https://jwaldrip.github.io/home-aware/zones.html): one thermostat, its rooms, the priority window, gentle and forced control
-- [Upgrade and rollback](https://jwaldrip.github.io/home-aware/upgrade.html): moving to 0.2.0 and back
+- [Air quality zones](https://jwaldrip.github.io/home-aware/air.html): monitor sharing, doors, cooking, sleep, suggestions and outdoor air
+- [Upgrade and rollback](https://jwaldrip.github.io/home-aware/upgrade.html): moving to 0.3.0 and back
 - [Recipes](https://jwaldrip.github.io/home-aware/recipes.html): wall buttons, sleep switches, daylight, seasonal limits, alerts and cards
 - [Reference](https://jwaldrip.github.io/home-aware/reference.html): every option, entity, timing and service call
 

@@ -9,7 +9,10 @@ from homeassistant.components.humidifier.const import DATA_COMPONENT as HUMIDIFI
 from homeassistant.core import State
 from homeassistant.setup import async_setup_component
 
-from custom_components.home_aware.air import advisories, plan_fan, plan_humidity, plan_purifier
+from custom_components.home_aware.air import (
+    advisories, cap_purifier, exception_active, plan_fan, plan_humidity, plan_purifier,
+    purifier_level, stop_purifier, ventilation,
+)
 from custom_components.home_aware.common import Action
 from harness import CoreCase
 
@@ -36,6 +39,8 @@ class TestFan(unittest.TestCase):
                     self.assertEqual(proposal, Action("fan.turn_on", ("fan.ceiling",), {"percentage": pct}))
 
     def test_speed_readback_hysteresis_and_sleep(self):
+        self.assertEqual(plan_fan(fan(), 28, 25, True, True, "°C"),
+                         ("sleep_cap", Action("fan.turn_on", ("fan.ceiling",), {"percentage": 33})))
         running = fan("on", percentage=67, preset_mode="Medium", percentage_step=100 / 3)
         self.assertIsNone(plan_fan(running, 25.8, 25, True, False, "°C")[1])
         self.assertIsNone(plan_fan(running, 26.3, 25, True, False, "°C")[1])
@@ -98,6 +103,75 @@ class TestAirQuality(unittest.TestCase):
         for reading in (None, -1, float("inf")):
             self.assertIsNone(plan_purifier(fan("on", POWER), reading, 10, False)[1])
         self.assertIsNone(plan_purifier(fan(), 80, 0, False)[1])
+
+    def test_preclean_floor_and_cooking_priority(self):
+        for reading in (None, 0, 8, 10, 15):
+            self.assertEqual(plan_purifier(fan(), reading, 10, False, preclean=True),
+                             ("preclean", Action("fan.turn_on", ("fan.ceiling",), {"percentage": 66})))
+        self.assertEqual(plan_purifier(fan(), 20, 10, False, preclean=True),
+                         ("pm25_high", Action("fan.turn_on", ("fan.ceiling",), {"percentage": 100})))
+        high = fan("on", percentage=100)
+        self.assertIsNone(plan_purifier(high, 19, 10, False, preclean=True)[1])
+        self.assertEqual(plan_purifier(high, 18, 10, False, preclean=True)[1].data, {"percentage": 66})
+        self.assertEqual(plan_purifier(fan(), 10, 40, False, cooking=True, preclean=True),
+                         ("cooking", Action("fan.turn_on", ("fan.ceiling",), {"percentage": 100})))
+        self.assertIsNone(plan_purifier(fan(), None, 10, False, cooking=True)[1])
+        for state in (fan(), fan("on", percentage=33)):
+            for reading in (None, 50):
+                self.assertIsNone(plan_purifier(state, reading, 10, None, cooking=True,
+                                                preclean=True, exception=30)[1])
+        self.assertEqual(plan_purifier(fan(), 50, 10, True, cooking=True, preclean=True)[1].data,
+                         {"percentage": 33})
+
+    def test_exception_holds_only_above_cap(self):
+        high = fan("on", percentage=100)
+        low = fan("on", percentage=33)
+        for state, reading, expected in ((fan(), 30, True), (fan(), 29, False), (low, 29, False),
+                                         (high, 29, True), (high, 28, False), (high, None, False)):
+            self.assertEqual(exception_active(state, reading, 10, 30, "low"), expected)
+        for disabled in (0, 9, 10):
+            self.assertFalse(exception_active(high, 80, 10, disabled, "low"))
+        self.assertEqual(plan_purifier(low, 30, 10, True, exception=30),
+                         ("pm25_exception", Action("fan.set_percentage", ("fan.ceiling",), {"percentage": 100})))
+        self.assertIsNone(plan_purifier(high, 29, 10, True, exception=30)[1])
+        self.assertEqual(plan_purifier(high, 28, 10, True, exception=30)[1].data, {"percentage": 33})
+        self.assertEqual(plan_purifier(fan(features=POWER), 30, 10, True, sleep_speed="off", exception=30),
+                         ("pm25_exception", Action("fan.turn_on", ("fan.ceiling",), {})))
+        self.assertEqual(plan_purifier(high, 20, 10, True, sleep_speed="off", cooking=True),
+                         ("sleep_off", Action("fan.turn_off", ("fan.ceiling",), {})))
+
+    def test_sleep_grid_and_cap_without_reading(self):
+        for step, low, medium in ((25, 25, 75), (50, 50, 50), (100 / 3, 33, 66)):
+            unit = fan(percentage_step=step)
+            for reading, pct in ((10, low), (30, medium)):
+                self.assertEqual(plan_purifier(unit, reading, 10, True, sleep_speed="medium")[1].data,
+                                 {"percentage": pct})
+            running = fan("on", percentage_step=step, percentage=100)
+            self.assertEqual(cap_purifier(running, "medium")[1].data, {"percentage": medium})
+            self.assertIsNone(cap_purifier(fan("on", percentage_step=step, percentage=low), "medium")[1])
+        for unit in (fan("on", POWER), fan("on", percentage_step=100, percentage=100)):
+            self.assertIsNone(plan_purifier(unit, 30, 10, True)[1])
+            self.assertEqual(cap_purifier(unit, "low"), ("sleep_cap", Action("fan.turn_off", ("fan.ceiling",), {})))
+            self.assertEqual(purifier_level(unit), 3)
+        self.assertIsNone(cap_purifier(fan(), "medium")[1])
+        self.assertIsNone(plan_purifier(fan(percentage_step=100), 30, 10, True, sleep_speed="medium")[1])
+        auto = fan("on", preset_mode="auto", percentage=100)
+        self.assertIsNone(stop_purifier(auto, "ended")[1])
+        self.assertIsNone(cap_purifier(auto, "off")[1])
+        self.assertIsNone(purifier_level(auto))
+        self.assertIsNone(purifier_level(fan("on")))
+        self.assertEqual(purifier_level(fan("on", preset_mode="medium", percentage_step=25)), 2)
+        self.assertEqual(purifier_level(fan("on", percentage=50, percentage_step=50)), 1)
+
+    def test_outdoor_advice_keeps_indoor_reasons(self):
+        alerts = ["co2_high", "voc_high"]
+        self.assertEqual(ventilation(alerts, False, 35, True, 35),
+                         ("keep_closed", [*alerts, "outdoor_smoke"], "smoke"))
+        self.assertEqual(ventilation(alerts, False, None, True, 35),
+                         (None, [*alerts, "outdoor_unknown"], "unknown"))
+        self.assertEqual(ventilation(alerts, False, 34, True, 35), ("ventilate", alerts, "clear"))
+        self.assertEqual(ventilation([], False, 34, True, 35), (None, [], "clear"))
+        self.assertEqual(ventilation([], True, None, False, 35), ("within_limits", [], None))
 
     def test_ventilation_is_advisory_only_and_independent(self):
         self.assertEqual(advisories(1000, 501, 1000, 500), ["co2_high", "voc_high"])
@@ -168,6 +242,23 @@ class TestCoreServices(CoreCase):
         await self.hass.services.async_call(domain, service, {"entity_id": list(proposal.targets), **proposal.data},
                                             blocking=True)
         return self.hass.states.get(proposal.targets[0])
+
+    async def test_purifier_schedule_and_sleep_response(self):
+        self.assertTrue(await async_setup_component(self.hass, "fan", {}))
+        unit = _CeilingFan()
+        await self.hass.data[FANS].async_add_entities([unit])
+        state = self.hass.states.get(unit.entity_id)
+        self.assertEqual(purifier_level(state), 0)
+        state = await self.apply(plan_purifier(state, None, 10, False, preclean=True))
+        self.assertEqual(state.attributes["percentage"], 66)
+        state = await self.apply(plan_purifier(state, 10, 10, False, cooking=True))
+        self.assertEqual(state.attributes["percentage"], 100)
+        state = await self.apply(cap_purifier(state, "low"))
+        self.assertEqual(state.attributes["percentage"], 33)
+        state = await self.apply(plan_purifier(state, 30, 10, True, exception=30))
+        self.assertEqual(state.attributes["percentage"], 100)
+        state = await self.apply(plan_purifier(state, 28, 10, True, sleep_speed="off", exception=30))
+        self.assertEqual(state.state, "off")
 
     async def test_real_service_schemas_and_observed_response(self):
         for domain in ("fan", "humidifier"):

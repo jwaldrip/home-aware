@@ -7,13 +7,19 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er, selector
 
 from .common import value
-from .const import DOMAIN
+from .const import AIR_DEFAULTS, DOMAIN, SLEEP_SPEEDS
 from .covers import BLINDS
 from .measurements import METRICS
 
 ACTUATORS = ("fan", "purifier", "humidifier", "blind", "vent")
-GROUPS = ("comfort", "air", "covers", "activity", "night", "wake")
+GROUPS = ("comfort", "air", "shared_air", "covers", "activity", "night", "wake")
 SIGNALS = ["binary_sensor", "input_boolean", "switch"]
+DOOR_CLASSES = ["door", "opening"]
+AIR_ERRORS = {
+    "needs_airspace", "needs_particles", "needs_local_particles", "needs_ventilation_sensor",
+    "outdoor_overlap", "duplicate_particles", "invalid_preclean", "invalid_exception",
+    "invalid_air_level", "invalid_air_group", "invalid_doors", "feedback", "already_owned",
+}
 PLAN_DEFAULTS = {
     "ready_minutes": 0, "travel_minutes": 0,
     "earliest": "04:00:00", "latest": "11:00:00", "days": WEEKDAYS,
@@ -55,7 +61,7 @@ def plan_selector():
     })
 
 
-def optional_sections(unit, initial):
+def optional_sections(unit, initial, airspaces=(), error=None):
     fahrenheit = unit == "°F"
     comfort = {
         vol.Optional("temperature"): entities("sensor", device_class="temperature"),
@@ -79,9 +85,23 @@ def optional_sections(unit, initial):
         vol.Required("humidity_low", default=35): number(30, 55),
         vol.Required("humidity_high", default=55): number(35, 60),
         vol.Required("pm_target", default=10): number(1, 100),
+        vol.Required("preclean_minutes", default=AIR_DEFAULTS["preclean_minutes"]): number(0, 180),
+        vol.Required("sleep_speed", default=AIR_DEFAULTS["sleep_speed"]): selector.SelectSelector({
+            "options": list(SLEEP_SPEEDS), "mode": "dropdown", "translation_key": "sleep_speed",
+        }),
+        vol.Required("sleep_exception", default=AIR_DEFAULTS["sleep_exception"]): number(0, 500),
         vol.Required("co2_limit", default=1000): number(400, 5000),
         vol.Required("voc_limit", default=250): number(1, 5000),
     })
+    shared_air = {
+        vol.Optional("airspace"): selector.SelectSelector({
+            "options": sorted(airspaces, key=str.casefold), "mode": "dropdown", "custom_value": True,
+        }) if airspaces else selector.TextSelector(),
+        vol.Optional("doors"): entities("binary_sensor", device_class=DOOR_CLASSES),
+        vol.Optional("cooking"): entities(SIGNALS, False),
+        vol.Optional("outdoor_pm25"): entities("sensor", device_class=METRICS["pm25"][0]),
+        vol.Required("smoke_limit", default=AIR_DEFAULTS["smoke_limit"]): number(1, 500),
+    }
     covers = {
         vol.Optional("blind"): entities("cover", False, list(BLINDS)),
         vol.Required("shade_position", default=20): number(0, 95),
@@ -110,12 +130,15 @@ def optional_sections(unit, initial):
         vol.Optional("alarm_script"): entities("script", False),
     }
     result = {}
-    for name, fields in zip(GROUPS, (comfort, air, covers, activity, night, wake), strict=True):
+    for name, fields in zip(GROUPS, (comfort, air, shared_air, covers, activity, night, wake), strict=True):
         schema = vol.Schema(fields)
         # The frontend uses the parent default before child defaults or
         # suggested values. Include saved settings and area suggestions here.
         defaults = {**schema({}), **initial.get(name, {})}
-        result[vol.Optional(name, default=defaults)] = section(schema, {"collapsed": True})
+        expand = (name in ("air", "shared_air") and error in AIR_ERRORS) or (
+            name == "night" and error == "invalid_preclean"
+        )
+        result[vol.Optional(name, default=defaults)] = section(schema, {"collapsed": not expand})
     return result
 
 
@@ -201,6 +224,51 @@ def reject_feedback(hass, ids):
         raise ValueError("feedback")
 
 
+def validate_cooking(hass, signal, cfg):
+    """A cooking signal must be independent of this room's equipment and controls."""
+    if not signal:
+        return
+    if signal in cfg.get("protected", ()) or signal == cfg.get("climate_enabled"):
+        raise ValueError("feedback")
+    registry = er.async_get(hass)
+    source = registry.async_get(signal)
+    if source and source.device_id:
+        for key in (*ACTUATORS, "thermostat"):
+            if (eid := cfg.get(key)) and (entry := registry.async_get(eid)) and entry.device_id == source.device_id:
+                raise ValueError("feedback")
+
+
+def validate_air(hass, cfg):
+    if any(value(cfg[key]) is None for key in ("pm_target", "sleep_exception", "preclean_minutes", "smoke_limit")):
+        raise ValueError("invalid_air_level")
+    if cfg["sleep_exception"] and cfg["sleep_exception"] <= cfg["pm_target"]:
+        raise ValueError("invalid_exception")
+    if cfg["preclean_minutes"] and not (cfg.get("purifier") and cfg.get("bedtime")):
+        raise ValueError("invalid_preclean")
+    if cfg.get("doors") and not cfg.get("airspace"):
+        raise ValueError("needs_airspace")
+    if cfg.get("outdoor_pm25") and not (cfg.get("co2") or cfg.get("voc")):
+        raise ValueError("needs_ventilation_sensor")
+    if cfg.get("cooking") and not cfg.get("pm25"):
+        raise ValueError("needs_local_particles")
+    validate_cooking(hass, cfg.get("cooking"), cfg)
+    registry = er.async_get(hass)
+    for key in ("purifier", "pm25", "outdoor_pm25", "doors", "cooking", "co2", "voc"):
+        if not (item := cfg.get(key)):
+            continue
+        for eid in item if isinstance(item, list) else (item,):
+            entry = registry.async_get(eid)
+            state = hass.states.get(eid)
+            if (entry and entry.platform == "group") or (state and state.attributes.get("entity_id") is not None):
+                raise ValueError("invalid_air_group")
+            if key == "doors":
+                cls = state.attributes.get("device_class") if state else None
+                if not cls and entry:
+                    cls = entry.device_class or entry.original_device_class
+                if cls not in DOOR_CLASSES:
+                    raise ValueError("invalid_doors")
+
+
 def validate_equipment(hass, cfg):
     if (cfg["low"] >= cfg["high"] or cfg["sleep_low"] >= cfg["sleep_high"]
             or cfg["humidity_low"] >= cfg["humidity_high"]):
@@ -209,8 +277,6 @@ def validate_equipment(hass, cfg):
         raise ValueError("needs_temperature")
     if cfg.get("vent") and not cfg.get("thermostat"):
         raise ValueError("needs_thermostat")
-    if cfg.get("purifier") and not cfg.get("pm25"):
-        raise ValueError("needs_particles")
     if cfg.get("humidifier") and not cfg.get("humidity"):
         raise ValueError("needs_humidity")
     outputs = [cfg[k] for k in ACTUATORS if cfg.get(k)]
@@ -221,7 +287,8 @@ def validate_equipment(hass, cfg):
             state = hass.states.get(eid)
             if state is None or state.attributes.get("device_class") not in allowed:
                 raise ValueError("unsafe_cover")
-    ids = (eid for key, item in cfg.items() if key not in ("sleep_attribute", "sleep_value", "plans")
+    metadata = ("sleep_attribute", "sleep_value", "plans", "airspace", "sleep_speed")
+    ids = (eid for key, item in cfg.items() if key not in metadata
            for eid in (item if isinstance(item, list) else [item]) if isinstance(eid, str))
     reject_feedback(hass, ids)
     plans = cfg.get("plans", ())
@@ -230,4 +297,5 @@ def validate_equipment(hass, cfg):
     gates.update(row.get("present") for row in plans)
     if gates.intersection(cfg.get("protected", ())):
         raise ValueError("feedback")
+    validate_air(hass, cfg)
     return set(outputs)

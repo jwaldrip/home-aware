@@ -81,9 +81,17 @@ class Zones:
             if room_id in controller.members:
                 controller.schedule()
 
+    def share_changed(self, room):
+        """Notify peers only on source changes, never in response to a recomputation."""
+        if room.air_key:
+            for peer in self.rooms.values():
+                if peer is not room and not peer.closed and room.air_key == peer.air_key:
+                    peer.schedule_environment()
+
     def register(self, room):
         self.rooms[room.entry.entry_id] = room
         self.notify(room.entry.entry_id)
+        self.share_changed(room)
 
     def attach(self, room, eid):
         if eid not in self.zones:
@@ -95,6 +103,7 @@ class Zones:
     def detach(self, room):
         self.rooms.pop(room.entry.entry_id, None)
         self.notify(room.entry.entry_id)
+        self.share_changed(room)
         if zone := room.zone:
             zone.rooms.remove(room)
             if not zone.rooms:

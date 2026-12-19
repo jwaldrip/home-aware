@@ -40,6 +40,7 @@
             <ol class="toc"><li><a href="#reading">Reading a decision sensor</a></li><li><a href="#states">States</a></li><li><a href="#attributes">Attributes</a></li><li><a href="#lighting">Lighting reasons</a></li><li><a href="#climate">Thermostat reasons</a></li><li><a href="#fan">Fan and purifier reasons</a></li><li><a href="#humidity">Humidity reasons</a></li><li><a href="#covers">Blind and vent reasons</a></li><li><a href="#advisory">Ventilation advisory</a></li></ol></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -180,6 +181,7 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
 
     <section>
       <h2 id="fan">Fan and purifier reasons</h2>
+      <p>For a purifier, <code>pm25</code> is the reading used to decide. <code>source</code> names its room, <code>airspace</code> the configured zone and <code>doors</code> the connection state. The <code>basis</code> is local, airspace or isolated. The <code>regime</code> shows awake, cooking, preclean, sleep or sleep_exception. During a hold, <code>source</code> instead identifies what paused control.</p>
       <div class="schedule-wrap">
         <table>
           <thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead>
@@ -189,8 +191,12 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
             <tr><th scope="row"><code>vacant</code></th><td>Fan: the room is empty. Turn off.</td></tr>
             <tr><th scope="row"><code>pm25_high</code></th><td>Purifier: PM2.5 at or above the target. Start or change speed.</td></tr>
             <tr><th scope="row"><code>pm25_clear</code></th><td>Purifier: PM2.5 at or below 80% of the target. Turn off.</td></tr>
-            <tr><th scope="row"><code>sleep_cap</code></th><td>Someone is asleep: slow to the lowest speed.</td></tr>
-            <tr><th scope="row"><code>sleep_speed</code></th><td>Asleep and already at the lowest speed.</td></tr>
+            <tr><th scope="row"><code>cooking</code></th><td>An active cooking signal and elevated particles in the same connected room request full speed.</td></tr>
+            <tr><th scope="row"><code>preclean</code></th><td>The room is in its scheduled pre-clean window before bed.</td></tr>
+            <tr><th scope="row"><code>preclean_complete</code>, <code>air_source_lost</code></th><td>End a confirmed automatic run when the schedule or shared reading no longer applies and no indoor reading remains.</td></tr>
+            <tr><th scope="row"><code>sleep_cap</code>, <code>sleep_off</code></th><td>Apply the sleep limit. A unit with no quiet speed may stop.</td></tr>
+            <tr><th scope="row"><code>sleep_speed</code></th><td>Already within the sleep limit.</td></tr>
+            <tr><th scope="row"><code>pm25_exception</code></th><td>The configured particle threshold permits normal filtration during sleep.</td></tr>
             <tr><th scope="row"><code>steady</code></th><td>Already at the right speed.</td></tr>
             <tr><th scope="row"><code>below_threshold</code></th><td>Off, and the reading is below the starting point.</td></tr>
             <tr><th scope="row"><code>already_off</code>, <code>already_on</code></th><td>Already off, or running with no speed control.</td></tr>
@@ -200,7 +206,8 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
             <tr><th scope="row"><code>active_preset</code></th><td>A preset other than low, medium or high is active. Home Aware leaves it alone.</td></tr>
             <tr><th scope="row"><code>fan_unavailable</code>, <code>unknown_fan_features</code></th><td>The fan is unavailable or reports no features.</td></tr>
             <tr><th scope="row"><code>cannot_turn_off</code>, <code>cannot_cycle_fan</code></th><td>The fan cannot turn off, or cannot both turn on and off.</td></tr>
-            <tr><th scope="row"><code>no_sleep_speed</code></th><td>The fan has no speed below full, so it does not run during sleep.</td></tr>
+            <tr><th scope="row"><code>no_sleep_speed</code></th><td>No speed below full is available. Home Aware will not start this fan under a quiet limit.</td></tr>
+            <tr><th scope="row"><code>purifier_changed</code>, <code>purifier_unconfirmed</code></th><td>Hold sources: the unit differs from its saved state, or did not confirm a command. Check the purifier before resuming.</td></tr>
             <tr><th scope="row"><code>unknown_speed_step</code>, <code>unknown_fan_speed</code></th><td>The fan's speed steps or current speed cannot be read.</td></tr>
           </tbody>
         </table>
@@ -254,12 +261,13 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
 
     <section>
       <h2 id="advisory">Ventilation advisory</h2>
-      <p>Rooms with carbon dioxide or VOC sensors get a Ventilation advisory sensor. It reads <code>ventilate</code> when carbon dioxide reaches its limit, 1000&nbsp;ppm by default, or VOC reaches its limit, 250&nbsp;ppb by default. Below both limits it reads <code>within_limits</code>, or unknown while a mapped reading is missing. Its attributes give the <code>reasons</code> (<code>co2_high</code>, <code>voc_high</code>) and the readings in ppm and ppb. The advisory never controls equipment.</p>
+      <p>When CO₂ or VOC reaches its limit (1000&nbsp;ppm and 250&nbsp;ppb by default), the advisory reads <code>ventilate</code>. Otherwise it reads <code>within_limits</code> if the mapped gases have valid readings, or unknown. The reasons <code>co2_high</code> and <code>voc_high</code> and the gas readings remain visible even when outdoor air changes the advice.</p>
+      <p>With outdoor monitors selected, <code>outdoor_pm25</code> gives the highest usable reading when it settles the decision. <code>outdoor</code> reads <code>clear</code>, <code>smoke</code> or <code>unknown</code>. A reading at the limit or higher gives <code>keep_closed</code> and <code>outdoor_smoke</code>. Incomplete outdoor data with no high reading gives unknown and <code>outdoor_unknown</code>. These signals never control equipment.</p>
     </section>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

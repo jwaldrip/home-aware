@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Questions and limits · Home Aware</title>
-<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.2.0.">
+<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.3.0.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ecede8">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Home Aware">
 <meta property="og:title" content="Questions and limits · Home Aware">
-<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.2.0.">
+<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.3.0.">
 <meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -39,6 +39,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -59,7 +60,7 @@
   <main id="main">
     <header class="page-head">
       <h1>Questions and limits</h1>
-      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.2.0 does not do.</p>
+      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.3.0 does not do.</p>
     </header>
 
     <section>
@@ -97,6 +98,12 @@
 
         <dt>Can two rooms share a light or a fan?</dt>
         <dd>No. Each light, relay and piece of equipment belongs to one room. Rooms can share a thermostat, and Home Aware plans one setpoint for all of them.</dd>
+
+        <dt>Can one monitor run two purifiers?</dt>
+        <dd>Yes. Set up the monitor in one room. Put both rooms in the same <a href="air.html">air quality zone</a>, with a separate purifier in each. Each room still needs its own permission. If you add interior doors, a room shares readings only while at least one reports open.</dd>
+
+        <dt>Why did the ventilation advice change even though CO₂ is high?</dt>
+        <dd>Check the outdoor PM2.5 status and indoor warnings together. High outdoor particles give <code>keep_closed</code>. Missing outdoor data can make the advice unknown. Neither clears the indoor warning.</dd>
 
         <dt>Will it work with light groups?</dt>
         <dd>A light whose state lists its member entities is followed down to its bulbs, and the bulbs get the commands. Any other light is treated as a single dimmable light.</dd>
@@ -148,7 +155,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

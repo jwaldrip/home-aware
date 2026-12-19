@@ -39,6 +39,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -117,6 +118,14 @@
             <tr><th scope="row">Humidity minimum</th><td>%</td><td>35</td><td>30 to 55</td></tr>
             <tr><th scope="row">Humidity maximum</th><td>%</td><td>55</td><td>35 to 60</td></tr>
             <tr><th scope="row">PM2.5 target</th><td>µg/m³</td><td>10</td><td>1 to 100</td></tr>
+            <tr><th scope="row">Pre-clean before bedtime</th><td>minutes</td><td>0 (off)</td><td>0 to 180</td></tr>
+            <tr><th scope="row">Sleep speed limit</th><td>maximum speed</td><td>low</td><td>off, low or medium</td></tr>
+            <tr><th scope="row">Sleep exception</th><td>PM2.5 in µg/m³</td><td>0 (off)</td><td>above the target, up to 500</td></tr>
+            <tr><th scope="row">Air quality zone</th><td>shared name</td><td>none</td><td>one per room</td></tr>
+            <tr><th scope="row">Interior doors</th><td>door or opening contacts</td><td>none</td><td>any open connects</td></tr>
+            <tr><th scope="row">Cooking signal</th><td>binary sensor, toggle or switch</td><td>none</td><td>one per source room</td></tr>
+            <tr><th scope="row">Outdoor PM2.5 sensors</th><td>PM2.5 in µg/m³</td><td>none</td><td>advice only</td></tr>
+            <tr><th scope="row">Outdoor limit</th><td>µg/m³</td><td>35</td><td>1 to 500</td></tr>
             <tr><th scope="row">Carbon dioxide advisory</th><td>ppm</td><td>1000</td><td>400 to 5000</td></tr>
             <tr><th scope="row">VOC advisory</th><td>ppb</td><td>250</td><td>1 to 5000</td></tr>
           </tbody>
@@ -133,7 +142,7 @@
           </tbody>
         </table>
       </div>
-      <p>Each upper limit must sit above its lower limit. Thermostat, fan, blind and vent control need a temperature sensor; a vent needs its thermostat; a purifier needs PM2.5 sensors; humidity equipment needs humidity sensors.</p>
+      <p>Each upper limit must sit above its lower limit. Thermostat, fan, blind and vent control need a temperature sensor. A vent needs its thermostat. Humidity equipment needs humidity sensors. A purifier needs a local or shared PM2.5 reading, or a pre-clean schedule. <a href="air.html">Air quality zones</a> explains how to share a monitor.</p>
       <h3>Activity, bedtime and wake</h3>
       <ul class="notes">
         <li>A pulse is a binary sensor opening or an event. A binary sensor, switch or toggle can extend occupancy for 1 to 240 minutes after activity (default 120).</li>
@@ -156,7 +165,10 @@
             <tr><th scope="row">Lighting, Climate, Fan, Purifier, Humidifier, Blind, Vent control</th><td>switch</td><td>for each function you map</td><td>off by default</td></tr>
             <tr><th scope="row">Lighting, Climate, Fan, Purifier, Humidifier, Blind, Vent decision</th><td>sensor</td><td>for each function you map</td><td>see <a href="decisions.html">Decisions</a></td></tr>
             <tr><th scope="row">Temperature, Humidity, Illuminance, PM2.5, Carbon dioxide, VOC</th><td>sensor</td><td>for each kind of reading you map</td><td>the combined reading</td></tr>
-            <tr><th scope="row">Ventilation advisory</th><td>sensor</td><td>with carbon dioxide or VOC sensors</td><td>ventilate, within_limits, unknown</td></tr>
+            <tr><th scope="row">Airspace PM2.5</th><td>sensor</td><td>with a named air quality zone</td><td>highest connected reading, or unknown</td></tr>
+            <tr><th scope="row">Air suggestions</th><td>sensor</td><td>with a purifier</td><td>count and proposed settings</td></tr>
+            <tr><th scope="row">Clear air suggestions</th><td>button</td><td>with a purifier</td><td>clears that room's purifier feedback</td></tr>
+            <tr><th scope="row">Ventilation advisory</th><td>sensor</td><td>with carbon dioxide or VOC sensors</td><td>ventilate, within_limits, keep_closed, unknown</td></tr>
             <tr><th scope="row">Next wake</th><td>timestamp sensor</td><td>with wake plans</td><td>next alarm, ramp start and schedule status</td></tr>
             <tr><th scope="row">Wake control and decision</th><td>switch and sensor</td><td>plans and lights</td><td>off initially, light proposal</td></tr>
             <tr><th scope="row">Alarm control and decision</th><td>switch and sensor</td><td>plans and a script</td><td>off initially, script proposal</td></tr>
@@ -166,7 +178,7 @@
         </table>
       </div>
       <p>All of them belong to one service device per room, named Home Aware and the area name. Home Assistant generates the entity IDs from the area and device names.</p>
-      <p>Each named zone has a separate device with <strong>HVAC zone control</strong> (off initially), <strong>HVAC zone decision</strong> and <strong>Resume automation</strong>. Room climate switches cannot take over a claimed thermostat.</p>
+      <p>Each HVAC zone has a separate device with <strong>HVAC zone control</strong> (off initially), <strong>HVAC zone decision</strong> and <strong>Resume automation</strong>. Room climate switches cannot take over a claimed thermostat. Air quality zones share readings only. Each room controls its own purifier.</p>
     </section>
 
     <section>
@@ -179,10 +191,12 @@
             <tr><th scope="row">Manual hold</th><td>60 min, a setting; 0 holds until vacancy</td></tr>
             <tr><th scope="row">Lighting adjustment</th><td>every 5 minutes while occupied</td></tr>
             <tr><th scope="row">Evaluation tick</th><td>every 30&nbsp;s, plus every relevant state change</td></tr>
-            <tr><th scope="row">Recognizing its own change</th><td>15&nbsp;s; 90&nbsp;s for blinds and vents</td></tr>
+            <tr><th scope="row">Recognizing its own change</th><td>15&nbsp;s; 90&nbsp;s for blinds and vents. A purifier can confirm with its own command context during the service and up to 15&nbsp;s after it returns. Anonymous echoes and advice need feedback within 15&nbsp;s of dispatch.</td></tr>
             <tr><th scope="row">Command timeout</th><td>30&nbsp;s, then a hold with <code>service_failed</code></td></tr>
             <tr><th scope="row">Oldest usable reading</th><td>1 hour, for sensors and the thermostat</td></tr>
-            <tr><th scope="row">Wait between commands</th><td>fan 5 min, purifier 10 min, humidity equipment 15 min, blind 15 min, vent 15 min</td></tr>
+            <tr><th scope="row">Wait between commands</th><td>fan 5 min, humidity equipment 15 min, blind 15 min, vent 15 min</td></tr>
+            <tr><th scope="row">Purifier</th><td>10 min normally, 1 min for increases in a connected zone, cooking boost or sleep exception. Bedtime reductions and ending a shared or scheduled run without a source can be immediate.</td></tr>
+            <tr><th scope="row">Air suggestions</th><td>Speed changes within 10 min of confirmed operation, stable for 2 min, consistent on at least 3 dates in 14 days.</td></tr>
             <tr><th scope="row">Gentle adjustments</th><td>15 min apart, at most 24 in 24 hours. A safety handoff does not wait.</td></tr>
             <tr><th scope="row">Forced starts</th><td>3 min confirmed demand, 10 min rest after stopping, up to 24 starts in 24 hours. Maximum run: 2 hours.</td></tr>
             <tr><th scope="row">Calendar reads</th><td>at startup, on changes, every 15 min and before a scheduled calendar action</td></tr>
@@ -214,7 +228,7 @@
 
     <section>
       <h2 id="storage">Stored state</h2>
-      <p>Room state includes stay and confirmed sleep signals, recent lighting corrections and dates reserved for wake actions. Home Aware does not save calendar event text. A zone saves its last known thermostat state and pending operation for recovery.</p>
+      <p>Room state includes stay and confirmed sleep signals, recent lighting and purifier corrections, confirmed purifier operation and dates reserved for wake actions. Home Aware does not save calendar event text. An HVAC zone saves its last known thermostat state and pending operation for recovery.</p>
       <p>Each room keeps its mapping, control switches, holds and the time of each function's last command in Home Assistant's storage. Shared thermostats keep their baseline and recent writes in a separate store. Deleting a room removes its own store. Saving a changed mapping resets that room's controls and holds.</p>
     </section>
 
@@ -235,7 +249,11 @@
             <tr><th scope="row">Each upper limit must be greater than its lower limit.</th><td>Check the comfort and humidity ranges.</td></tr>
             <tr><th scope="row">Add a temperature sensor for comfort or cover control.</th><td>Map a room temperature sensor.</td></tr>
             <tr><th scope="row">Add the thermostat supplying this vent.</th><td>Map the thermostat that feeds the vent.</td></tr>
-            <tr><th scope="row">A particle purifier needs a PM2.5 sensor.</th><td>Map a PM2.5 sensor.</td></tr>
+            <tr><th scope="row">Missing particle input</th><td>Map an indoor monitor, join a zone with a monitor, or configure pre-clean with a bedtime.</td></tr>
+            <tr><th scope="row">Sensor overlap</th><td>Use different indoor and outdoor sensors. Map a shared indoor monitor in only one room of the zone.</td></tr>
+            <tr><th scope="row">Door or cooking signal</th><td>Choose door contacts in a named zone. For cooking, add a local particle monitor and an independent signal.</td></tr>
+            <tr><th scope="row">Sleep settings</th><td>Pair pre-clean with a purifier and bedtime. Set the exception above the PM2.5 target or leave it at 0.</td></tr>
+            <tr><th scope="row">Outdoor readings</th><td>Map indoor carbon dioxide or VOC sensors to get ventilation advice.</td></tr>
             <tr><th scope="row">Choose a room humidity sensor.</th><td>Map a humidity sensor for the humidity equipment.</td></tr>
             <tr><th scope="row">Choose a positionable shade or a supply damper in its matching field.</th><td>The cover's device class does not match the field.</td></tr>
             <tr><th scope="row">Use original sensor inputs rather than Home Aware outputs.</th><td>Map the source sensors, not a Home Aware entity.</td></tr>
@@ -247,7 +265,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

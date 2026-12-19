@@ -1,7 +1,7 @@
 """Shared controller inputs and action proposals."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from math import isfinite
 from zoneinfo import ZoneInfo
 
@@ -16,6 +16,13 @@ from homeassistant.helpers.target import (
 def local_time(hass, timestamp):
     return datetime.fromtimestamp(timestamp, ZoneInfo(hass.config.time_zone))
 
+
+def local_clock(day, wall, zone):
+    """Use the first occurrence of a repeated clock time. Skip a nonexistent one."""
+    local = datetime.combine(day, time.fromisoformat(wall), zone)
+    if datetime.fromtimestamp(local.timestamp(), zone) != local:
+        return None
+    return local
 
 def service_targets(hass, data):
     """Resolve service targets, including scenes that would cause no state change."""

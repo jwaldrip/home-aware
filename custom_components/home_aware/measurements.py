@@ -30,6 +30,9 @@ def measure(hass, metric, ids, now):
         state = hass.states.get(eid)
         if not valid(state) or now - state.last_reported.timestamp() > 3600:
             continue
+        if metric in ("pm25", "co2", "voc") and (
+                state.attributes.get("restored") or "entity_id" in state.attributes):
+            continue
         if state.attributes.get("device_class") != device_class:
             continue
         unit = state.attributes.get("unit_of_measurement")

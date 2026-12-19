@@ -40,6 +40,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -156,7 +157,7 @@ kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pr
     <section>
       <h2 id="sleep">Sleep</h2>
       <p>A room's bedtime changes the light level for entry and can dim existing lights. Actual sleep comes from bed sensors, other sleep signals or a playing sound machine with a matching favorite. Lighting treats an unknown sleep signal as asleep. A stay condition lets an unused guest room follow normal lighting. A confirmed sleeper stays protected past the scheduled end until the source clears.</p>
-      <p>While asleep there is no entry turn-on and no adjustment, and a sleep signal turning on cancels a lighting turn-on that is still on its way. The thermostat uses the room's sleep limits, fans and purifiers stay at their lowest speed, and blinds do not move. The vacancy turn-off still happens.</p>
+      <p>While asleep there is no entry turn-on or lighting adjustment. A sleep signal cancels a pending lighting turn-on. The thermostat uses the room's sleep limits, the circulation fan stays on low and blinds do not move. Purifiers follow the room's <a href="air.html">sleep cap and optional particle exception</a>. The vacancy turn-off still happens.</p>
     </section>
 
     <section>
@@ -206,7 +207,7 @@ kelvin     = night kelvin + fraction × (day kelvin − night kelvin)</code></pr
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

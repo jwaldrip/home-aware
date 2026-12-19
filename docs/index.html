@@ -40,6 +40,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -62,7 +63,7 @@
         <h1>Home Aware</h1>
         <p class="lede">One Home Assistant entry per room. Walk into a dark room and the lights come on at a level set by the sun. Take over at the switch and Home Aware backs off until the room empties or the hold timer runs out. Every function starts in observation, so you can read what it would do before it does anything.</p>
         <p class="act"><a class="stamp" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&amp;repository=home-aware&amp;category=integration">Add to Home Assistant</a> <a href="setup.html">Read the setup guide</a></p>
-        <p class="small">Version 0.2.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
+        <p class="small">Version 0.3.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
       </div>
       <figure>
         <img src="assets/diagrams/room-plan.svg" width="800" height="580" alt="Plan of a study with eleven numbered items. The keyed notes below describe each one.">
@@ -162,7 +163,7 @@
             <tr><th scope="row">Gentle thermostat</th><td>Adjust a single setpoint within 3&nbsp;°F of your setting</td><td class="never">Change HVAC mode</td></tr>
             <tr><th scope="row">Forced zone</th><td>After explicit opt-in, use a priority room to call for heat, cool or off</td><td class="never">Set a dual range or a fan mode</td></tr>
             <tr><th scope="row">Circulation fan</th><td>Run from the upper comfort limit at three speeds, slowest during sleep, and turn off when the room empties</td><td class="never">Use a special preset or start in an empty room</td></tr>
-            <tr><th scope="row">Purifier</th><td>Run at the PM2.5 target, faster at 1.5 and 2 times the target, slowest during sleep, and stop at 80% of the target</td><td class="never">Respond to carbon dioxide or VOC readings</td></tr>
+            <tr><th scope="row">Purifier</th><td>Use local or shared PM2.5, boost during cooking, pre-clean before bed and limit noise during sleep</td><td class="never">Set speed from outdoor particles, CO₂ or VOC</td></tr>
             <tr><th scope="row">Humidity equipment</th><td>Move the target humidity of a running humidifier or dehumidifier into your range</td><td class="never">Switch it on or off or change its mode</td></tr>
             <tr><th scope="row">Blind</th><td>In daytime, go to the hot-room position when the room is too warm and open fully when it is too cool</td><td class="never">Move while anyone sleeps or the sleep state is unknown</td></tr>
             <tr><th scope="row">Supply vent</th><td>Open a damper fully for matching heating or cooling while the room is occupied or someone sleeps</td><td class="never">Close a damper</td></tr>
@@ -170,7 +171,7 @@
           </tbody>
         </table>
       </div>
-      <p>Each function also waits between its own commands: 5 minutes for a fan, 10 for a purifier, 15 for humidity equipment, blinds and vents. <a href="comfort.html">Comfort controls in detail</a></p>
+      <p>One kitchen monitor can guide several purifiers while doors are open. Each room keeps its own settings. <a href="air.html">Try an air quality zone</a> or check the <a href="comfort.html">comfort controls and timing</a>.</p>
     </section>
 
     <section class="detail">
@@ -193,7 +194,7 @@ OK</code></pre>
 
     <section class="detail">
       <h2 id="limits">Limits</h2>
-      <p class="scale">Version 0.2.0</p>
+      <p class="scale">Version 0.3.0</p>
       <ul class="notes">
         <li>Tested in Home Assistant Core with synthetic entities. Nothing has been measured on physical hardware, so check switch latency and appliance response on your own devices.</li>
         <li>Home Aware writes only to entities you map. It never edits, disables or detects your other automations.</li>
@@ -208,7 +209,7 @@ OK</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
