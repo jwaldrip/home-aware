@@ -136,6 +136,17 @@ class Awareness:
             return now.date()
         return None
 
+    def before_bedtime(self, minutes) -> bool:
+        """Use the next local bedtime, including a lead that begins before midnight."""
+        if not self._start or self._gate("bedtime_when") is not True:
+            return False
+        now = self._local()
+        start = now.replace(hour=self._start.hour, minute=self._start.minute, second=self._start.second,
+                            microsecond=0)
+        if start < now:
+            start += _DAY
+        return 0 < (start - now).total_seconds() <= minutes * 60
+
     def night(self) -> bool:
         if not self._start:
             return False

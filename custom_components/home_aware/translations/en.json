@@ -12,6 +12,13 @@
     }
   },
   "selector": {
+    "sleep_speed": {
+      "options": {
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium"
+      }
+    },
     "window": {
       "options": {
         "all_day": "All day",
@@ -131,7 +138,7 @@
           },
           "air": {
             "name": "Humidity and air quality",
-            "description": "Choose a particle filter for PM2.5. Carbon dioxide and VOC levels give ventilation advisories only. Humidity targets apply only to running equipment.",
+            "description": "Pre-cleaning uses this room's bedtime and stay signal. The sleep cap applies unless PM2.5 reaches the exception level. Carbon dioxide and VOCs only affect ventilation advice. Humidity targets apply only to running equipment.",
             "data": {
               "humidity": "Relative humidity sensors",
               "pm25": "PM2.5 sensors",
@@ -142,8 +149,22 @@
               "humidity_low": "Humidity minimum (%)",
               "humidity_high": "Humidity maximum (%)",
               "pm_target": "PM2.5 target (µg/m³)",
+              "preclean_minutes": "Pre-clean before bedtime (minutes, 0 for off)",
+              "sleep_speed": "Maximum purifier speed during sleep",
+              "sleep_exception": "Lift sleep cap at PM2.5 (µg/m³, 0 for never)",
               "co2_limit": "Carbon dioxide advisory (ppm)",
               "voc_limit": "VOC advisory (ppb)"
+            }
+          },
+          "shared_air": {
+            "name": "Air quality zone and outdoor air",
+            "description": "Choose or type a zone to share the highest indoor PM2.5 reading. Leave it blank to keep this room separate. With no doors selected, the room stays connected. Otherwise, at least one door must report open. Cooking boosts filtration when this room reaches its PM2.5 target. Outdoor PM2.5 only affects ventilation advice.",
+            "data": {
+              "airspace": "Air quality zone",
+              "doors": "Interior doors (any open)",
+              "cooking": "Cooking signal",
+              "outdoor_pm25": "Outdoor PM2.5 sensors",
+              "smoke_limit": "Outdoor smoke limit (µg/m³)"
             }
           },
           "covers": {
@@ -219,10 +240,20 @@
       "invalid_band": "Each upper limit must be greater than its lower limit.",
       "needs_temperature": "Add a temperature sensor for HVAC zones, comfort or cover control.",
       "needs_thermostat": "Add the thermostat supplying this vent.",
-      "needs_particles": "A particle purifier needs a PM2.5 sensor.",
+      "needs_particles": "Add a PM2.5 sensor here or in another room in this air quality zone, or set up pre-cleaning before bedtime.",
+      "needs_local_particles": "Add a PM2.5 sensor in this room to use the cooking signal.",
+      "needs_airspace": "Choose or type an air quality zone before selecting interior doors.",
+      "needs_ventilation_sensor": "Add a carbon dioxide or VOC sensor in this room to use outdoor PM2.5 for ventilation advice.",
+      "outdoor_overlap": "Use separate PM2.5 sensors for indoor and outdoor air across all rooms.",
+      "duplicate_particles": "Map each PM2.5 monitor to just one room in the air quality zone so closing a door can isolate it.",
+      "invalid_preclean": "Choose a purifier and set bedtime and its end in this room, or set pre-cleaning to 0.",
+      "invalid_exception": "Set the sleep exception above the PM2.5 target, or enter 0 to keep the cap in place.",
+      "invalid_air_level": "Enter numbers for the PM2.5 target, pre-cleaning minutes, sleep exception and outdoor smoke limit.",
+      "invalid_air_group": "Choose individual air sensors, door sensors, cooking signals and purifiers instead of groups.",
+      "invalid_doors": "Choose door or opening sensors for the interior doors.",
       "needs_humidity": "Choose a room humidity sensor.",
       "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
-      "feedback": "Choose inputs other than Home Aware outputs and protected relays."
+      "feedback": "Choose inputs other than Home Aware outputs and protected relays. Use a cooking signal separate from controlled equipment and thermostat controls."
     },
     "abort": {
       "already_configured": "This area or thermostat already has an entry. Use Configure to edit it.",
@@ -291,7 +322,7 @@
           },
           "air": {
             "name": "Humidity and air quality",
-            "description": "Choose a particle filter for PM2.5. Carbon dioxide and VOC levels give ventilation advisories only. Humidity targets apply only to running equipment.",
+            "description": "Pre-cleaning uses this room's bedtime and stay signal. The sleep cap applies unless PM2.5 reaches the exception level. Carbon dioxide and VOCs only affect ventilation advice. Humidity targets apply only to running equipment.",
             "data": {
               "humidity": "Relative humidity sensors",
               "pm25": "PM2.5 sensors",
@@ -302,8 +333,22 @@
               "humidity_low": "Humidity minimum (%)",
               "humidity_high": "Humidity maximum (%)",
               "pm_target": "PM2.5 target (µg/m³)",
+              "preclean_minutes": "Pre-clean before bedtime (minutes, 0 for off)",
+              "sleep_speed": "Maximum purifier speed during sleep",
+              "sleep_exception": "Lift sleep cap at PM2.5 (µg/m³, 0 for never)",
               "co2_limit": "Carbon dioxide advisory (ppm)",
               "voc_limit": "VOC advisory (ppb)"
+            }
+          },
+          "shared_air": {
+            "name": "Air quality zone and outdoor air",
+            "description": "Choose or type a zone to share the highest indoor PM2.5 reading. Leave it blank to keep this room separate. With no doors selected, the room stays connected. Otherwise, at least one door must report open. Cooking boosts filtration when this room reaches its PM2.5 target. Outdoor PM2.5 only affects ventilation advice.",
+            "data": {
+              "airspace": "Air quality zone",
+              "doors": "Interior doors (any open)",
+              "cooking": "Cooking signal",
+              "outdoor_pm25": "Outdoor PM2.5 sensors",
+              "smoke_limit": "Outdoor smoke limit (µg/m³)"
             }
           },
           "covers": {
@@ -379,10 +424,20 @@
       "invalid_band": "Each upper limit must be greater than its lower limit.",
       "needs_temperature": "Add a temperature sensor for HVAC zones, comfort or cover control.",
       "needs_thermostat": "Add the thermostat supplying this vent.",
-      "needs_particles": "A particle purifier needs a PM2.5 sensor.",
+      "needs_particles": "Add a PM2.5 sensor here or in another room in this air quality zone, or set up pre-cleaning before bedtime.",
+      "needs_local_particles": "Add a PM2.5 sensor in this room to use the cooking signal.",
+      "needs_airspace": "Choose or type an air quality zone before selecting interior doors.",
+      "needs_ventilation_sensor": "Add a carbon dioxide or VOC sensor in this room to use outdoor PM2.5 for ventilation advice.",
+      "outdoor_overlap": "Use separate PM2.5 sensors for indoor and outdoor air across all rooms.",
+      "duplicate_particles": "Map each PM2.5 monitor to just one room in the air quality zone so closing a door can isolate it.",
+      "invalid_preclean": "Choose a purifier and set bedtime and its end in this room, or set pre-cleaning to 0.",
+      "invalid_exception": "Set the sleep exception above the PM2.5 target, or enter 0 to keep the cap in place.",
+      "invalid_air_level": "Enter numbers for the PM2.5 target, pre-cleaning minutes, sleep exception and outdoor smoke limit.",
+      "invalid_air_group": "Choose individual air sensors, door sensors, cooking signals and purifiers instead of groups.",
+      "invalid_doors": "Choose door or opening sensors for the interior doors.",
       "needs_humidity": "Choose a room humidity sensor.",
       "unsafe_cover": "Choose a positionable shade or a supply damper in its matching field.",
-      "feedback": "Choose inputs other than Home Aware outputs and protected relays."
+      "feedback": "Choose inputs other than Home Aware outputs and protected relays. Use a cooking signal separate from controlled equipment and thermostat controls."
     }
   }
 }

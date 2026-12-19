@@ -13,11 +13,13 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 
 from . import equipment
-from .air import advisories
+from .air import advisories, ventilation
+from .airspace import read_airspace
 from .awareness import Awareness
 from .common import changes_thermostat, service_targets, valid
-from .const import DOMAIN, LIGHTING
+from .const import AIR_DEFAULTS, DOMAIN, LIGHTING
 from .corrections import Corrections
+from .filtration import Filtration
 from .forms import ACTUATORS, flatten
 from .lighting import light_plan, safe_targets
 from .measurements import METRICS, measure
@@ -49,6 +51,10 @@ class Room:
         self.zone = None
         self.environment_pending = None
         self.metrics = {metric: None for metric in METRICS if self.cfg.get(metric)}
+        self.air_key = self.cfg.get("airspace", "").casefold()
+        self.shared_inputs = set(self.cfg.get("pm25", ())) | set(self.cfg.get("doors", ()))
+        if cooking := self.cfg.get("cooking"):
+            self.shared_inputs.add(cooking)
         self.advice = []
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}", atomic_writes=True)
         self.subscribers = set()
@@ -67,8 +73,12 @@ class Room:
 
     async def load(self):
         self.saved = await self.store.async_load() or {}
+        # Opening and saving a pre-0.3 room adds default fields, not new permissions.
+        mapping = self.saved.get("mapping")
+        if mapping and mapping != self.cfg:
+            mapping = {**AIR_DEFAULTS, **mapping}
         # A new mapping must never inherit permission to operate new equipment.
-        if self.saved.get("mapping") != dict(self.cfg):
+        if mapping != self.cfg:
             self.saved = {"mapping": dict(self.cfg), "active": {}, "holds": {}, "last": {},
                           "wake_ledger": self.saved.get("wake_ledger", {})}
         self.active = self.saved["active"]
@@ -76,6 +86,7 @@ class Room:
         self.last = self.saved["last"]
         self.awareness = Awareness(self)
         self.corrections = Corrections(self)
+        self.filtration = Filtration(self) if "purifier" in self.scopes else None
         if self.cfg.get("plans"):
             self.wake = Wake(self)
         self.check_owner()
@@ -115,6 +126,8 @@ class Room:
         watched = {eid for key in ("presence", "sleep", "buttons", "protected", "lights", "bulbs", *self.metrics)
                    for eid in self.cfg.get(key, ())}
         watched.update(self.equipment)
+        watched.update(self.shared_inputs)
+        watched.update(self.cfg.get("outdoor_pm25", ()))
         watched.update(self.awareness.watched)
         if self.wake:
             watched.update(self.wake.watched)
@@ -130,6 +143,8 @@ class Room:
         if self.occupied is False and self.holds:
             self.start_vacancy_timer()
         self.manager.register(self)
+        if self.air_key or (self.filtration and not self.active.get("purifier")):
+            self.schedule_environment()
         if self.wake:
             self.wake.start()
         self.update()
@@ -171,9 +186,31 @@ class Room:
             self.metrics[metric] = measure(self.hass, metric, self.cfg[metric], now)
         self.advice = advisories(self.metrics.get("co2"), self.metrics.get("voc"),
                                  self.cfg["co2_limit"], self.cfg["voc_limit"])
+        if self.filtration or self.air_key:
+            self.air = read_airspace(self, now)
+        if "co2" in self.metrics or "voc" in self.metrics:
+            sources = self.cfg.get("outdoor_pm25", ())
+            limit = self.cfg.get("smoke_limit", AIR_DEFAULTS["smoke_limit"])
+            outdoor = None
+            incomplete = False
+            for eid in sources:
+                sample = measure(self.hass, "pm25", (eid,), now)
+                if sample is None:
+                    incomplete = True
+                elif outdoor is None or sample > outdoor:
+                    outdoor = sample
+            # One smoke reading vetoes ventilation. A partial low set cannot clear it.
+            if incomplete and outdoor is not None and outdoor < limit:
+                outdoor = None
+            complete = all(self.metrics[k] is not None for k in ("co2", "voc") if k in self.metrics)
+            state, reasons, status = ventilation(self.advice, complete, outdoor, bool(sources), limit)
+            attrs = {"reasons": reasons, "co2_ppm": self.metrics.get("co2"), "voc_ppb": self.metrics.get("voc")}
+            if sources:
+                attrs.update(outdoor_pm25=outdoor, outdoor=status)
+            self.ventilation = state, attrs
 
     def schedule_environment(self):
-        if (self.metrics or self.zone) and not self.environment_pending:
+        if (self.metrics or self.zone or self.filtration or self.air_key) and not self.environment_pending:
             self.environment_pending = self.hass.loop.call_soon(self.evaluate_environment)
 
     @callback
@@ -206,6 +243,9 @@ class Room:
             self.saved["epoch"] = self.manager.data.get(eid, {}).get("epoch", 0)
         self.active[scope] = enabled
         if not enabled:
+            if scope == "purifier":
+                self.filtration.release()
+                self.filtration.corrections.invalidate()
             if self.wake and scope in (LIGHTING, "wake"):
                 self.wake.manual()
             self.cancel_write(scope)
@@ -241,6 +281,10 @@ class Room:
         return True
 
     def pause(self, scope, source):
+        if scope == "purifier":
+            self.filtration.release()
+            if source == "service_failed":
+                self.filtration.corrections.invalidate()
         if scope == LIGHTING and self.wake:
             self.wake.manual()
         self.cancel_write(scope)
@@ -273,6 +317,8 @@ class Room:
                 and changes_thermostat(data) and event.context.id != self.zone.own_context):
             self.zone.override(service)
         for eid in ids.intersection(self.equipment):
+            if self.equipment[eid] == "purifier":
+                self.filtration.corrections.called(data, event.context)
             self.pause(self.equipment[eid], service)
         if self.bulbs and ids.intersection((*self.bulbs, *self.cfg["lights"], *self.cfg.get("scenes", ()))):
             self.corrections.called(ids, data, event.context)
@@ -323,6 +369,8 @@ class Room:
             return
         eid, old, new = (event.data[k] for k in ("entity_id", "old_state", "new_state"))
         self.awareness.changed(eid, old, new)
+        if eid in self.shared_inputs:
+            self.manager.share_changed(self)
         if self.wake:
             self.wake.changed(eid, old, new)
         if eid in self.cfg.get("buttons", ()):
@@ -331,6 +379,8 @@ class Room:
                 self.pause(LIGHTING, eid)
         elif eid in self.bulbs or eid in self.equipment:
             if not valid(new):
+                if self.equipment.get(eid) == "purifier":
+                    self.filtration.corrections.invalidate()
                 if eid in self.bulbs:
                     self.corrections.manual(eid, old, new)
                 if valid(old):
@@ -345,6 +395,12 @@ class Room:
                         if not self.own_light(new):
                             self.corrections.manual(eid, previous, new)
                         self.observe_light(eid, new)
+                    elif self.equipment[eid] == "purifier":
+                        if equipment.matches(new, self.expected.get(eid), self.now()):
+                            self.filtration.confirmed(new, self.expected.pop(eid)[2])
+                        else:
+                            self.filtration.corrections.manual(previous, new)
+                            self.pause("purifier", eid)
                     elif not equipment.matches(new, self.expected.get(eid), self.now()):
                         self.pause(self.equipment[eid], eid)
         elif self.zone and eid == self.zone.eid:
@@ -397,6 +453,8 @@ class Room:
         self.awareness.tick()
         self.presence_changed()
         self.corrections.tick()
+        if self.filtration:
+            self.filtration.corrections.tick()
         if self.wake:
             self.wake.tick()
         self.schedule_environment()
@@ -432,7 +490,7 @@ class Room:
             return
         self.submit(LIGHTING, plan, reason)
 
-    def submit(self, scope, plan, reason, dwell=0) -> bool:
+    def submit(self, scope, plan, reason, dwell=0, attrs=None) -> bool:
         if self.closed or self.held(scope) or scope in self.jobs:
             return False
         if scope == CLIMATE and self.manager.claimed(self.cfg["thermostat"]):
@@ -441,6 +499,8 @@ class Room:
                                 or safe_targets(self.hass, self.cfg, self.bulbs)):
             return False
         detail = dict(reason=reason, service=plan.service, targets=list(plan.targets), parameters=plan.data)
+        if attrs:
+            detail.update(attrs)
         if not self.active.get(scope):
             self.report(scope, "would_" + plan.service.split(".")[1], **detail)
             return False
@@ -462,6 +522,8 @@ class Room:
         self.last[scope] = now
         if scope == LIGHTING:
             self.corrections.automatic(plan, self.awareness.night())
+        elif scope == "purifier":
+            self.filtration.sent(detail)
         self.save()
         task = self.hass.async_create_task(self.send(scope, plan, ctx, detail), eager_start=True)
         if not task.done():

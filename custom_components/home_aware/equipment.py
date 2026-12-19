@@ -1,6 +1,6 @@
 """Collect independent room proposals without giving policies service access."""
 
-from .air import plan_fan, plan_humidity, plan_purifier
+from .air import plan_fan, plan_humidity
 from .common import valid, value
 from .covers import plan_blind, plan_vent
 from .forms import ACTUATORS
@@ -24,7 +24,11 @@ def evaluate(room):
         if scope == "fan":
             reason, plan = plan_fan(target, temp, limits[1], room.occupied, sleeping, hass.config.units.temperature_unit)
         elif scope == "purifier":
-            reason, plan = plan_purifier(target, readings.get("pm25"), cfg["pm_target"], sleeping)
+            if target.attributes.get("restored"):
+                room.report(scope, "blocked", reason="unavailable_or_group")
+            else:
+                room.filtration.evaluate(target, sleeping, DWELL[scope])
+            continue
         elif scope == "humidifier":
             reason, plan = plan_humidity(target, readings.get("humidity"), cfg["humidity_low"], cfg["humidity_high"])
         elif scope == "blind":

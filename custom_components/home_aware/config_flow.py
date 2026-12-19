@@ -9,14 +9,14 @@ from homeassistant.helpers import area_registry as ar, selector
 from .const import DEFAULTS, DOMAIN, HVAC_ZONE
 from .forms import (
     ACTUATORS, SIGNALS, entities, flatten, number, optional_sections, suggestions,
-    validate_equipment, validate_routines,
+    validate_cooking, validate_equipment, validate_routines,
 )
 from .lighting import leaves
 from .measurements import convert
 from .zone_form import ZoneForm, validate_binding
 
 
-def room_schema(hass, options):
+def room_schema(hass, options, error=None):
     fields = {
         vol.Optional("presence"): entities("binary_sensor"),
         vol.Optional("sleep"): entities(SIGNALS),
@@ -33,7 +33,9 @@ def room_schema(hass, options):
     }
     for field, limits_pair in limits.items():
         fields[vol.Required(field, default=options.get(field, DEFAULTS[field]))] = number(*limits_pair)
-    fields.update(optional_sections(hass.config.units.temperature_unit, options))
+    airspaces = {name for entry in hass.config_entries.async_entries(DOMAIN)
+                 if (name := entry.options.get("shared_air", {}).get("airspace"))}
+    fields.update(optional_sections(hass.config.units.temperature_unit, options, airspaces, error))
     return vol.Schema(fields)
 
 
@@ -41,8 +43,16 @@ def validate_room(hass, cfg, current=None):
     validate_routines(cfg)
     cfg["unit"] = str(hass.config.units.temperature_unit)
     cfg["bulbs"] = list(leaves(hass, cfg.get("lights", []), cfg.get("protected", [])))
+    shared = cfg["shared_air"] = dict(cfg["shared_air"])
+    if name := shared.pop("airspace", "").strip():
+        shared["airspace"] = name
     room = flatten(cfg)
     equipment = validate_equipment(hass, room)
+    indoor = set(room.get("pm25", ()))
+    outdoor = set(room.get("outdoor_pm25", ()))
+    if indoor & outdoor:
+        raise ValueError("outdoor_overlap")
+    shared_pm = False
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id == current:
             continue
@@ -50,6 +60,17 @@ def validate_room(hass, cfg, current=None):
             validate_binding(room, current in other.options["rooms"], other.data["thermostat"])
             continue
         other_cfg = flatten(other.options)
+        validate_cooking(hass, room.get("cooking"), other_cfg)
+        validate_cooking(hass, other_cfg.get("cooking"), room)
+        peer_pm = other_cfg.get("pm25", ())
+        if indoor.intersection(other_cfg.get("outdoor_pm25", ())) or outdoor.intersection(peer_pm):
+            raise ValueError("outdoor_overlap")
+        peer_name = other_cfg.get("airspace", "").strip()
+        if name and peer_name.casefold() == name.casefold():
+            shared["airspace"] = peer_name
+            if indoor.intersection(peer_pm):
+                raise ValueError("duplicate_particles")
+            shared_pm |= bool(peer_pm)
         if equipment.intersection(other_cfg.get(k) for k in ACTUATORS):
             raise ValueError("already_owned")
         assigned = set(other.options.get("bulbs", []))
@@ -57,6 +78,9 @@ def validate_room(hass, cfg, current=None):
             raise ValueError("already_owned")
         if set(other.options.get("protected", [])).intersection(cfg["bulbs"]):
             raise ValueError("protected_light")
+    # Validate only this room: removing a source must not strand its owner in the form.
+    if room.get("purifier") and not (indoor or shared_pm or room["preclean_minutes"]):
+        raise ValueError("needs_particles")
 
 
 class RoomForm:
@@ -84,7 +108,7 @@ class RoomForm:
             for key in ("low", "high", "sleep_low", "sleep_high"):
                 comfort[key] = round(convert(comfort[key], initial["unit"], unit) * 2) / 2
             initial = {**initial, "comfort": comfort}
-        schema = self.add_suggested_values_to_schema(room_schema(self.hass, initial), initial)
+        schema = self.add_suggested_values_to_schema(room_schema(self.hass, initial, errors.get("base")), initial)
         name = self.config_entry.title if editing else self.area.name
         return self.async_show_form(
             step_id="room", data_schema=schema, errors=errors, description_placeholders={"name": name},

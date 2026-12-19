@@ -14,6 +14,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         async_add_entities(entities)
         return
     entities.extend(Measurement(room, key) for key in room.metrics)
+    if room.air_key:
+        entities.append(Airspace(room, "airspace_pm25", "Airspace PM2.5"))
+    if room.filtration:
+        entities.append(AirSuggestions(room, "air_suggestion", "Air suggestions"))
     if room.wake:
         entities.append(NextWake(room, "next_wake", "Next wake"))
     if room.bulbs:
@@ -76,19 +80,40 @@ class Measurement(RoomEntity, SensorEntity):
         return reading
 
 
-class Advisory(RoomEntity, SensorEntity):
+class Airspace(RoomEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.PM25
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = METRICS["pm25"][1]
+
     @property
     def native_value(self):
-        if self.room.advice:
-            return "ventilate"
-        if any(self.room.metrics[k] is None for k in ("co2", "voc") if k in self.room.metrics):
-            return None
-        return "within_limits"
+        return self.room.air.pm25
 
     @property
     def extra_state_attributes(self):
-        return {"reasons": self.room.advice, "co2_ppm": self.room.metrics.get("co2"),
-                "voc_ppb": self.room.metrics.get("voc")}
+        air = self.room.air
+        return {"basis": air.basis, "source": air.source, "doors": air.doors,
+                "airspace": self.room.cfg["airspace"], "cooking": air.cooking}
+
+
+class AirSuggestions(RoomEntity, SensorEntity):
+    @property
+    def native_value(self):
+        return len(self.room.filtration.corrections.suggestions)
+
+    @property
+    def extra_state_attributes(self):
+        return {"suggestions": self.room.filtration.corrections.suggestions}
+
+
+class Advisory(RoomEntity, SensorEntity):
+    @property
+    def native_value(self):
+        return self.room.ventilation[0]
+
+    @property
+    def extra_state_attributes(self):
+        return self.room.ventilation[1]
 
 
 class Decision(RoomEntity, SensorEntity):
