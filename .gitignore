@@ -2,3 +2,15 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+*.hascan/
+*.hascan.zip
+*.haatlas
+*.splat
+*.depth
+*.conf
+*.usdz
+*.ply
+**/.build/
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate

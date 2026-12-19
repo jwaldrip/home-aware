@@ -1,7 +1,8 @@
 """Collect independent room proposals without giving policies service access."""
 
-from .air import plan_fan, plan_humidity
-from .common import valid, value
+from . import spatial
+from .air import _current, _speeds, plan_fan, plan_humidity
+from .common import Action, valid, value
 from .covers import plan_blind, plan_vent
 from .forms import ACTUATORS
 from .measurements import read_band
@@ -22,7 +23,24 @@ def evaluate(room):
             room.report(scope, "blocked", reason="unavailable_or_group")
             continue
         if scope == "fan":
-            reason, plan = plan_fan(target, temp, limits[1], room.occupied, sleeping, hass.config.units.temperature_unit)
+            unit = hass.config.units.temperature_unit
+            occupied = room.occupied
+            if target.state == "off" and occupied:
+                # Vacancy grace keeps a running fan going, but never starts one.
+                occupied = room.awareness.presence()
+            reason, plan = plan_fan(target, temp, limits[1], occupied, sleeping, unit)
+            if (reason == "warm_room" and plan and plan.data.get("percentage") == 100
+                    and spatial.cooler_air(room, temp, unit)):
+                # Only moderate an escalation; preserve the fan's own speed grid.
+                speeds = _speeds(target)
+                medium = speeds[1]
+                if medium < 100:
+                    reason = "cooler_connected_room"
+                    current = _current(target, speeds)
+                    if current is None or current >= medium - 1:
+                        plan = None
+                    else:
+                        plan = Action(plan.service, plan.targets, {"percentage": medium})
         elif scope == "purifier":
             if target.attributes.get("restored"):
                 room.report(scope, "blocked", reason="unavailable_or_group")
@@ -34,7 +52,9 @@ def evaluate(room):
         elif scope == "blind":
             sun = hass.states.get("sun.sun")
             elevation = value(sun.attributes.get("elevation")) if valid(sun) else None
-            reason, plan = plan_blind(target, temp, limits, elevation, sleeping, cfg["shade_position"])
+            bearing, azimuth = spatial.solar_angles(room, sun)
+            reason, plan = plan_blind(target, temp, limits, elevation, sleeping, cfg["shade_position"],
+                                      bearing=bearing, azimuth=azimuth)
         else:
             thermostat = cfg["thermostat"]
             if room.manager.claimed(thermostat):
@@ -46,8 +66,9 @@ def evaluate(room):
                 occupied = True
             else:
                 occupied = room.occupied
+            now = room.now()
             reason, plan = plan_vent(target, temp, limits, hass.states.get(thermostat),
-                                     occupied, sleeping, room.now())
+                                     occupied, sleeping, now, shared=spatial.shared_registers(room, now))
         if plan is None:
             room.report(scope, "idle", reason=reason)
         else:
@@ -62,8 +83,11 @@ def matches(state, expected, now):
         return state.state == "off"
     if action.service.startswith("fan."):
         pct = action.data.get("percentage")
-        actual = value(state.attributes.get("percentage"))
-        return state.state == "on" and (pct is None or (actual is not None and abs(actual - pct) <= 1))
+        if state.state != "on" or pct is None:
+            return state.state == "on"
+        speeds = _speeds(state)
+        actual = _current(state, speeds) if speeds else None
+        return actual is not None and abs(actual - pct) <= 1
     if action.service == "humidifier.set_humidity":
         return state.state == "on" and state.attributes.get("humidity") == action.data["humidity"]
     if action.service == "cover.set_cover_position":

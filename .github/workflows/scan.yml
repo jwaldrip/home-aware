@@ -1,0 +1,47 @@
+name: Home Aware Scan
+on:
+  pull_request:
+    paths: ['atlas/ios/**', '.github/workflows/scan.yml']
+  push:
+    branches: [main]
+    paths: ['atlas/ios/**', '.github/workflows/scan.yml']
+  schedule:
+    - cron: '29 7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: scan-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scanner-geometry:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jwaldrip/stoop@v0
+      - if: github.event_name == 'schedule'
+        run: echo 'STOOP_FULL=1' >> "$GITHUB_ENV"
+      - name: Test alignment and export in Swift
+        env:
+          HASCAN_FIXTURE_DIR: ${{ runner.temp }}/capture
+        shell: stoop sh {0}
+        run: swift test --package-path atlas/ios/AtlasCore
+  scanner-ios:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jwaldrip/stoop@v0
+      - if: github.event_name == 'schedule'
+        run: echo 'STOOP_FULL=1' >> "$GITHUB_ENV"
+      - name: Compile the unsigned scanner for iOS
+        shell: stoop sh {0}
+        run: xcodebuild -project atlas/ios/HomeAwareScan.xcodeproj -scheme HomeAwareScan -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

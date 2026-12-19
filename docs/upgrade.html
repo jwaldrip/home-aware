@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upgrade and rollback · Home Aware</title>
-<meta name="description" content="Upgrade Home Aware to 0.3.0 with existing controls intact. Check new air settings and restore a previous configuration safely.">
+<meta name="description" content="Upgrade Home Aware to 0.4.0 with existing controls intact. Review optional spatial controls and roll back safely.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ecede8">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Home Aware">
 <meta property="og:title" content="Upgrade and rollback · Home Aware">
-<meta property="og:description" content="Upgrade Home Aware to 0.3.0 with existing controls intact. Check new air settings and restore a previous configuration safely.">
+<meta property="og:description" content="Upgrade Home Aware to 0.4.0 with existing controls intact. Review optional spatial controls and roll back safely.">
 <meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -60,14 +60,14 @@
   <main id="main">
     <header class="page-head">
       <h1>Upgrade and rollback</h1>
-      <p class="lede">Version 0.3.0 keeps your existing rooms and HVAC zones. You choose which rooms share particle readings and which purifiers can run before bed.</p>
+      <p class="lede">Version 0.4.0 keeps your existing rooms and HVAC zones. The optional Atlas card can display a floor plan without activating spatial control.</p>
     </header>
 
     <section>
       <h2 id="upgrade">Upgrade</h2>
       <ol class="steps">
         <li><span>Make a full backup under Settings › System › Backups.</span></li>
-        <li><span>Install 0.3.0 the way you installed Home Aware, then restart Home Assistant.</span></li>
+        <li><span>Install 0.4.0 the way you installed Home Aware, then restart Home Assistant.</span></li>
         <li><span>Open each room's decision sensors and check they read as they did before the upgrade.</span></li>
       </ol>
       <p>A plain upgrade keeps every room's settings and stored state. Nothing has to be added again.</p>
@@ -76,7 +76,7 @@
     <section>
       <h2 id="after">After the upgrade</h2>
       <ul class="notes">
-        <li>Existing purifiers keep their targets and low sleep limit. Sharing, cooking signals, pre-cleaning and the sleep exception start unset. Air suggestions never change a setting.</li>
+        <li>Existing purifier targets and sleep settings stay in place. Installing the integration does not install Atlas, import a layout or activate spatial rules. <a href="setup.html#atlas">Set up Atlas</a> separately.</li>
         <li>For <a href="air.html">shared air</a>, configure the room with the monitor first. Remove any duplicate mapping of that monitor in another room as you join it to the zone. Check the proposals with doors open and closed.</li>
         <li>Turning a room's controls off stops further writes. It does not turn off the appliances. Changing the room's mapping resets its controls, holds, sleep history and suggestions. Completed wakes stay recorded.</li>
         <li>If you use ventilation advice in an automation, handle <code>keep_closed</code> and unknown before adding outdoor readings. Only <code>ventilate</code> requests fresh air.</li>
@@ -85,6 +85,7 @@
 
     <section>
       <h2 id="rollback">Roll back</h2>
+      <p>For the 0.3.0 behavior, deactivate spatial rules. To remove your layout and photographic scene, delete them in Atlas before uninstalling the card or reverting Home Aware. A backup made while the scene was installed may still contain it. Check active switches and the physical devices after restoring the older release.</p>
       <p>To return to 0.2.0, turn off Purifier control in every affected room and check each unit directly. Remove pre-clean schedules, cooking signals, sleep exceptions, door contacts and outdoor monitors from these settings. Give each purifier a local PM2.5 input or unmap it before leaving its air quality zone. Then restore the previous release and restart. Restoring the pre-upgrade backup also restores the old room settings. Check each switch before resuming control.</p>
       <p>To go back further to 0.1.0, also undo the HVAC zones and room routines:</p>
       <ol class="steps">
@@ -99,7 +100,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

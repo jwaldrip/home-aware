@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Questions and limits · Home Aware</title>
-<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.3.0.">
+<meta name="description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.4.0.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ecede8">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Home Aware">
 <meta property="og:title" content="Questions and limits · Home Aware">
-<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.3.0.">
+<meta property="og:description" content="Answers to common questions, configuration errors, and the limits of Home Aware 0.4.0.">
 <meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -60,7 +60,7 @@
   <main id="main">
     <header class="page-head">
       <h1>Questions and limits</h1>
-      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.3.0 does not do.</p>
+      <p class="lede">What people ask first, what to check when a room does something unexpected, and what version 0.4.0 does not do.</p>
     </header>
 
     <section>
@@ -115,7 +115,7 @@
         <dd>Gentle adjustments wait at least 15 minutes between changes, with up to 24 per rolling day. A forced zone waits for confirmed demand and compressor rest. Check the decision reason.</dd>
 
         <dt>Is there a panel or a custom card?</dt>
-        <dd>No. A room is a normal config entry with normal entities, edited with Configure. Its entities go in the standard dashboard cards.</dd>
+        <dd>Use standard cards for individual entities, or add <a href="setup.html#atlas">Home Aware Atlas</a> for a private plan and 3D views. The integration works without the card. Edit room settings with Configure.</dd>
 
         <dt>Is it in the Marketplace catalog?</dt>
         <dd>No. Install it from the repository URL under Settings › Marketplace.</dd>
@@ -148,14 +148,14 @@
         <li>Carbon dioxide and VOC readings produce a ventilation advisory, never a command. There is no control of air exchange equipment.</li>
         <li>Blinds move only in daytime and never while anyone sleeps. Vents open for matching demand and never close automatically.</li>
         <li>One room per Home Assistant area, and each device in one room only, apart from shared thermostats.</li>
-        <li>No custom panel or card.</li>
+        <li>Atlas requires an administrator. Scenes reflect the capture, not a live camera. Confirm geometry and device placement before using spatial controls.</li>
         <li>Installed from the repository URL, not the default Marketplace catalog.</li>
       </ul>
     </section>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

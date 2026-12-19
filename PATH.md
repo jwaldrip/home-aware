@@ -8,6 +8,12 @@ Install the public repository by URL under Settings > Marketplace, restart Home 
 
 Physical switch latency and appliance response require a test on the installed hardware. Record the integration version, the observed response and any conflicting writer before enabling more rooms. No automated test uses a live home.
 
+## Spatial layout and Atlas
+
+Walk a LiDAR device through connected rooms, review the measured geometry in Home Aware Scan, then build a private `.haatlas` file locally. Import that file through the Atlas card as an administrator. Check the proposed areas and opening endpoints, map a door contact and confirm a light's position. The plan, dollhouse and photographic view must agree about the room and the device. Importing a model must not enable any switch. Activate spatial rules separately. A closed or unknown door must stop a shared reading from crossing it.
+
+Run `python -m unittest discover -s tests -p 'test_atlas*.py' -v` with the same Core environment. These checks use a disposable HTTP server, real Home Assistant authentication, a synthetic model and simulated entities. Expect `atlas_import=1 anonymous=401 guest=403 scene=match calls=0` and `OK`. The physical check requires a LiDAR device and a person on site. Check door positions and dimensions against the real rooms before activating rules. Compare the photographic view with the floor plan. Identify only one selected, off, dimmable light while awake, and check that it returns to off. Disable spatial rules and stop using identification if a position, contact or response is wrong. Do not place private scan files in the public dashboard resource directory.
+
 ## Air quality zones
 
 Give two rooms the same air quality zone name. Map a PM2.5 monitor in the first and a three-speed purifier and door contact in the second. With the door open and the first room reading 25 µg/m³, look for a full-speed proposal in the second room. No command should run until Purifier control is on. Closing the door ends the confirmed automatic run in the room without a monitor. A new spike outside that room must not restart it.

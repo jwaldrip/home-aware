@@ -127,7 +127,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -263,7 +263,7 @@
     <section>
       <h2 id="doors">Interior doors</h2>
       <ul class="notes">
-        <li>No doors configured: the room is always connected. An open plan kitchen and living room need none.</li>
+        <li>Without a room door setting, an open plan kitchen and living room can share a reading by zone name alone. If you also activate <a href="setup.html#atlas">Atlas spatial rules</a>, the reviewed map must provide an open path for mapped rooms. Local door settings still apply.</li>
         <li>With doors: any one reporting on (open) connects the room. All closed isolates it. So does a door that is unknown, unavailable or restored with none of the others verified open.</li>
         <li>An isolated room neither gives its reading to the zone nor takes the zone's. A closed bedroom door keeps cooking smoke out of the bedroom's decision, and keeps the bedroom's own reading out of the kitchen's.</li>
         <li>Doors need a zone name. The form refuses them on a standalone room.</li>
@@ -371,7 +371,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

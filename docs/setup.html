@@ -34,7 +34,7 @@
           <ol>
           <li><a href="./"><span>Overview</span></a></li>
           <li><a href="setup.html" aria-current="page"><span>Setup</span></a>
-            <ol class="toc"><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#add-a-room">Add a room</a></li><li><a href="#room-form">The room form</a></li><li><a href="#add-a-zone">Add an HVAC zone</a></li><li><a href="#entities">What a room creates</a></li><li><a href="#observe">Watch before you enable</a></li><li><a href="#enable">Turn control on</a></li><li><a href="#change">Change or remove a room</a></li><li><a href="#hardware">Check it on your hardware</a></li></ol></li>
+            <ol class="toc"><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#add-a-room">Add a room</a></li><li><a href="#atlas">Map connected rooms</a></li><li><a href="#room-form">The room form</a></li><li><a href="#add-a-zone">Add an HVAC zone</a></li><li><a href="#entities">What a room creates</a></li><li><a href="#observe">Watch before you enable</a></li><li><a href="#enable">Turn control on</a></li><li><a href="#change">Change or remove a room</a></li><li><a href="#hardware">Check it on your hardware</a></li></ol></li>
           <li><a href="how-it-works.html"><span>How it works</span></a></li>
           <li><a href="nights.html"><span>Nights and mornings</span></a></li>
           <li><a href="decisions.html"><span>Decisions</span></a></li>
@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -92,6 +92,22 @@
         <li><span>Submit. The room appears as a service device called Home Aware and the area name, with every control off.</span></li>
       </ol>
       <p>Add another entry for each further room. A light, relay or piece of equipment can belong to one room only. Rooms can share a thermostat.</p>
+    </section>
+
+    <section>
+      <h2 id="atlas">Map connected rooms</h2>
+      <p>One room can share air with a kitchen across an open passage and still have a separate light switch, sleep schedule and thermostat. The optional <a href="https://jwaldrip.github.io/home-aware-atlas/">Home Aware Atlas</a> card shows those relationships. It needs a Home Assistant administrator and at least one configured Home Aware room.</p>
+      <ol class="steps">
+        <li><span>Open <a href="https://github.com/jwaldrip/home-aware/tree/main/atlas/ios">Home Aware Scan</a> in Xcode. Use a LiDAR-equipped iPhone or iPad. Scan neighboring rooms in a shared tracking session. Include openings from both sides. Review room names and geometry. Check a known dimension and rescan if walls drift.</span></li>
+        <li><span>Export the capture to a private computer. The <a href="https://github.com/jwaldrip/home-aware/blob/main/atlas/spec/README.md">local converter</a> combines measurements and, optionally, registered photos and depth into one <code>.haatlas</code> file. It also has a synthetic example you can try without a phone.</span></li>
+        <li><span>In Marketplace add <code>https://github.com/jwaldrip/home-aware-atlas</code> as a dashboard resource. Add the card to a dashboard, ideally a panel view. Its YAML type is <code>custom:home-aware-atlas</code>.</span></li>
+        <li><span>Import the converted file. Check each proposed match to a Home Assistant area. A physical room can contain several functional areas. Confirm the open passages and stairs, remove false connections, and pair door and window contacts with their actual openings.</span></li>
+        <li><span>Review device positions. A proposed location can come from the area, an object in the scan or a camera hint. Move incorrect markers and confirm them. For window shading, confirm north and anchor the blind to the correct exterior window.</span></li>
+        <li><span>Review the plan with spatial rules off. Verify open, closed and unavailable contacts. Only activate spatial rules if you want those connections to affect already authorized controls. HVAC membership and named air quality zones remain separate.</span></li>
+      </ol>
+      <p>See <a href="decisions.html#spatial">how spatial decisions work</a>. The photographic view shows your home at capture time. Device markers update live, but the photographs do not relight when you touch a switch.</p>
+      <p class="redline"><strong>Keep both files private.</strong> The raw capture includes photographs. Even the converted scene can reveal faces, papers or possessions. Home Aware stores the layout and optional scene in the local Home Assistant configuration and serves them to administrators. Protect backups too. Never put scans in <code>www</code>, GitHub or the card's resource directory.</p>
+      <p>Optional light identification needs an explicit request from Scan for one mapped, off, dimmable bulb while the room is awake. It briefly lights the bulb, then requests off if its own state still matches. A manual change takes priority. Verify the light directly if communication fails. It can trigger a normal lighting hold.</p>
     </section>
 
     <section>
@@ -198,7 +214,7 @@ button.study_home_aware_study_resume_automation</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

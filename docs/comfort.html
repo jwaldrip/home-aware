@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -103,7 +103,7 @@
       <ol class="notes">
         <li>Only rooms that are occupied or asleep count, and a sleeping room uses its sleep limits. If any room's occupancy or sleep is unknown, nothing changes.</li>
         <li>Rooms with Climate control on ask for changes. Every counting room on the thermostat can veto one, including rooms whose control is off: the gap between each room's temperature and its limits caps how far the setpoint may move.</li>
-        <li>The thermostat's own reading plus the largest rise asked for gives the heating target; minus the largest fall gives the cooling target. With nothing asked for, the target is your own setpoint, the baseline.</li>
+        <li>The thermostat's own reading plus the largest rise asked for gives the heating target; minus the largest fall gives the cooling target. With <a href="decisions.html#spatial">spatial rules</a> active, connected requesting rooms can share a volume-weighted demand. With nothing asked for, the target is your own setpoint, the baseline.</li>
         <li>The target stays within 3&nbsp;°F (1.67&nbsp;°C) of the baseline, inside 50 to 89.6&nbsp;°F (10 to 32&nbsp;°C), inside the thermostat's limits, never below the baseline while heating and never above it while cooling. It then snaps to the thermostat's step.</li>
         <li>A request that another counting room cannot take, a return to the baseline that would push a room past its limits, or a demand that does not match the thermostat's mode changes nothing.</li>
       </ol>
@@ -156,6 +156,7 @@
         <li>Takes one cover with the device class blind, curtain, shade or shutter that can be set to a position. Other device classes are refused when you save the room, and a cover group is never moved.</li>
         <li>With the sun 5° or more above the horizon and nobody asleep: above the room's upper limit it moves to the hot-room position, 20% open by default; below the lower limit it opens fully to let the sun in.</li>
         <li>It never moves while anyone sleeps, while sleep is unknown, or while the cover is already moving.</li>
+        <li>With spatial rules active, a confirmed blind placement and north bearing let the room check which side of the window faces the sun. Without those confirmations, the original daylight rule applies.</li>
         <li>It acts on temperature whether or not the room is occupied.</li>
         <li>Waits 15 minutes between its own commands.</li>
       </ul>
@@ -165,7 +166,7 @@
       <h2 id="vent">Supply vent</h2>
       <ul class="notes">
         <li>Takes one cover with the device class damper that can be set to a position, plus the thermostat that supplies it.</li>
-        <li>Opens fully when the room is occupied or someone sleeps there, and the thermostat is in heat mode and actively heating while the room is below its lower limit, or in cool mode and actively cooling while the room is above its upper limit.</li>
+        <li>Opens for an occupied or sleeping room below the lower limit while its thermostat heats, or above the upper limit while it cools. The normal request is fully open. With spatial rules active, a connected vent already at least 75% open on the same thermostat can limit an additional opening request to 75%.</li>
         <li>Needs a report from the thermostat within the last hour and a known sleep state. Otherwise it waits.</li>
         <li>It never closes a vent. Closing dampers changes the pressure in the ducts, and that protection belongs to the HVAC system.</li>
         <li>Waits 15 minutes between its own commands.</li>
@@ -191,7 +192,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
