@@ -6,6 +6,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_report_event
 
+from . import spatial
 from .common import valid
 from .measurements import measure
 
@@ -100,10 +101,23 @@ def read_airspace(room, now):
     if not room.air_key or doors in ("closed", "unknown"):
         return Reading(pm, source, "isolated" if doors else "local", doors, cooking, False)
 
-    borrowed = False
+    graph = spatial.topology(room.manager)
+    mapped = graph and room.area in graph.volumes
+    if mapped:
+        blocked = {area for area, peer in graph.rooms.items() if _doors(peer) in ("closed", "unknown")}
+        reachable = graph.routes(room.area, now, blocked=blocked)
+    borrowed = connected = separated = False
     for peer in room.manager.rooms.values():
-        if (peer is room or peer.closed or peer.air_key != room.air_key
-                or not peer.cfg.get("pm25") or _doors(peer) in ("closed", "unknown")):
+        if peer is room or peer.closed or peer.air_key != room.air_key:
+            continue
+        # A single unreviewed endpoint must not bridge two isolated mapped rooms.
+        if (mapped and peer.area not in reachable) or (graph and not mapped and peer.area in graph.volumes):
+            separated = True
+            continue
+        if _doors(peer) in ("closed", "unknown"):
+            continue
+        connected = True
+        if not peer.cfg.get("pm25"):
             continue
         # A peer's own callback may still be queued. Never use its cached reading.
         sample = peer.air_inputs.particles(peer.cfg["pm25"], now)
@@ -113,4 +127,5 @@ def read_airspace(room, now):
             pm, source, borrowed = sample, peer.entry.title, True
         if not cooking and _cooking(peer, sample):
             cooking = borrowed = True
-    return Reading(pm, source, "airspace", doors, cooking, borrowed)
+    basis = "isolated" if (mapped or separated) and not connected else "airspace"
+    return Reading(pm, source, basis, doors, cooking, borrowed)

@@ -16,6 +16,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
+from . import spatial
 from .actuator import Actuator, HandoffError, matches, read_device, signature
 from .climate_policy import _setpoint, plan_climate
 from .common import authorized_thermostat_call, changes_thermostat, local_time, valid
@@ -303,6 +304,12 @@ class HvacZone:
             return None
         return target
 
+    def gentle_plan(self, cfg, device, rooms, base):
+        # The pre-dispatch check must use the same policy with current contacts.
+        return plan_climate(device.state, rooms, base, cfg["unit"], native_grid=device.grid,
+                            limits=(cfg["floor"], cfg["ceiling"]),
+                            mixing=spatial.mixing_groups(self.manager, rooms, self.now()))
+
     def can_dispatch(self, mode, target):
         if mode == "off":
             return True
@@ -318,8 +325,7 @@ class HvacZone:
                 or mode == "cool" and any(r.temperature <= cfg["floor"] for r in rooms)):
             return False
         if cfg["strategy"] == "gentle":
-            _, action = plan_climate(device.state, rooms, self.saved["snapshot"]["target"], cfg["unit"],
-                                     native_grid=device.grid, limits=(cfg["floor"], cfg["ceiling"]))
+            _, action = self.gentle_plan(cfg, device, rooms, self.saved["snapshot"]["target"])
             return (mode == device.state.state and action is not None
                     and action.data["temperature"] == target)
         _, intent = plan_force(cfg, rooms, dict(self.memory), self.now())
@@ -424,8 +430,7 @@ class HvacZone:
         if self.saved.get("snapshot") and self.saved["snapshot"]["unit"] != cfg["unit"]:
             await self.release()
             return
-        reason, plan = plan_climate(device.state, rooms, base, cfg["unit"], native_grid=device.grid,
-                                    limits=(cfg["floor"], cfg["ceiling"]))
+        reason, plan = self.gentle_plan(cfg, device, rooms, base)
         if not plan:
             if self.saved.get("snapshot") and reason != "steady":
                 await self.release()

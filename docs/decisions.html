@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -180,6 +180,18 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
     </section>
 
     <section>
+      <h2 id="spatial">Spatial decisions</h2>
+      <p>Activate spatial rules in <a href="setup.html#atlas">Atlas</a> only after reviewing a layout. A link is an open passage, a stair, a contact-controlled door or a window. A door needs a reported open state. Missing or stale contacts never establish an open route. Exterior openings do not connect two rooms.</p>
+      <dl class="states">
+        <dt>Lighting</dt><dd><code>neighbor_sleep_cap</code> limits ordinary entry and adjustment near a sleeping neighbor. An unknown contact cannot rule out light spill. <code>neighbor_daylight</code> can skip lighting an unmeasured room beside a bright, openly connected room during the day.</dd>
+        <dt>Gentle climate</dt><dd><code>volume_weighted_heat</code> and <code>volume_weighted_cool</code> temper demand by measured room volume where requesting rooms share an open path. Local temperature limits still apply. The scan never chooses which rooms a thermostat serves.</dd>
+        <dt>Fan and purifier</dt><dd><code>cooler_connected_room</code> can moderate a circulation fan's jump to full speed. A purifier shares a monitor only inside its named air quality zone. The active map also checks whether an open path exists.</dd>
+        <dt>Blind and vent</dt><dd>A confirmed blind and window can skip a move for <code>window_not_sunlit</code> or <code>missing_solar_angles</code>. With <code>shared_supply</code>, a connected damper on the same plant already supplies the space. A second vent can open partway. No vent closes automatically.</dd>
+        <dt>Movement</dt><dd>Successive occupancy events within a minute can suggest a route between rooms. The route does not identify a person, prove travel or mark a room occupied. Recent transitions live in memory.</dd>
+      </dl>
+    </section>
+
+    <section>
       <h2 id="fan">Fan and purifier reasons</h2>
       <p>For a purifier, <code>pm25</code> is the reading used to decide. <code>source</code> names its room, <code>airspace</code> the configured zone and <code>doors</code> the connection state. The <code>basis</code> is local, airspace or isolated. The <code>regime</code> shows awake, cooking, preclean, sleep or sleep_exception. During a hold, <code>source</code> instead identifies what paused control.</p>
       <div class="schedule-wrap">
@@ -267,7 +279,7 @@ parameters: {brightness_pct: 25, color_temp_kelvin: 2200}</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

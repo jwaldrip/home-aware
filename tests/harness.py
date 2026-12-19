@@ -12,6 +12,8 @@ from homeassistant.helpers import area_registry, entity_registry
 
 
 class CoreCase(unittest.IsolatedAsyncioTestCase):
+    http_port = None
+
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -22,6 +24,8 @@ class CoreCase(unittest.IsolatedAsyncioTestCase):
         hass.config.skip_pip = True
         cfg = {"homeassistant": {"latitude": 0, "longitude": 0, "elevation": 0,
                                  "time_zone": "UTC", "unit_system": "us_customary"}}
+        if self.http_port:
+            cfg["http"] = {"server_host": "127.0.0.1", "server_port": self.http_port}
         self.addAsyncCleanup(hass.async_stop, force=True)
         # The package is already in custom_components. Do not fetch the public
         # Marketplace catalog on every synthetic home's startup.

@@ -51,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Version</dt><dd>0.4.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -63,7 +63,7 @@
         <h1>Home Aware</h1>
         <p class="lede">One Home Assistant entry per room. Walk into a dark room and the lights come on at a level set by the sun. Take over at the switch and Home Aware backs off until the room empties or the hold timer runs out. Every function starts in observation, so you can read what it would do before it does anything.</p>
         <p class="act"><a class="stamp" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&amp;repository=home-aware&amp;category=integration">Add to Home Assistant</a> <a href="setup.html">Read the setup guide</a></p>
-        <p class="small">Version 0.3.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
+        <p class="small">Version 0.4.0 for Home Assistant 2026.12.0 or newer. Installed from this repository's URL rather than the default catalog. MIT license.</p>
       </div>
       <figure>
         <img src="assets/diagrams/room-plan.svg" width="800" height="580" alt="Plan of a study with eleven numbered items. The keyed notes below describe each one.">
@@ -172,6 +172,7 @@
         </table>
       </div>
       <p>One kitchen monitor can guide several purifiers while doors are open. Each room keeps its own settings. <a href="air.html">Try an air quality zone</a> or check the <a href="comfort.html">comfort controls and timing</a>.</p>
+      <p><a href="https://jwaldrip.github.io/home-aware-atlas/">Explore Home Aware Atlas</a> to see the same lights, climate, openings and decisions on a plan, a 3D cutaway and a photographic scene. <a href="setup.html#atlas">Scan and connect your own rooms</a> without tracing the walls.</p>
     </section>
 
     <section class="detail">
@@ -194,14 +195,14 @@ OK</code></pre>
 
     <section class="detail">
       <h2 id="limits">Limits</h2>
-      <p class="scale">Version 0.3.0</p>
+      <p class="scale">Version 0.4.0</p>
       <ul class="notes">
         <li>Tested in Home Assistant Core with synthetic entities. Nothing has been measured on physical hardware, so check switch latency and appliance response on your own devices.</li>
         <li>Home Aware writes only to entities you map. It never edits, disables or detects your other automations.</li>
         <li>Only forced zones can change thermostat modes. Keep independent safety controls in place. Home Assistant cannot stop equipment during a power or network outage.</li>
         <li>Humidity equipment is adjusted only while it is running. Carbon dioxide and VOC readings produce advisories, never commands.</li>
         <li>Vents open and never close automatically. Blinds never move while anyone sleeps.</li>
-        <li>There is no custom panel: a room is a standard config entry with standard entities, edited with Configure.</li>
+        <li>A room is a standard config entry, edited with Configure. The Atlas dashboard card is optional and requires administrator access.</li>
         <li>It installs from this repository's URL and is not in the default Marketplace catalog.</li>
       </ul>
       <p><a href="faq.html#limits">Every limit and edge case</a></p>
@@ -209,7 +210,7 @@ OK</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.3.0</span>
+  <span>Home Aware 0.4.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

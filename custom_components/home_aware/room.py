@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 
-from . import equipment
+from . import equipment, spatial
 from .air import advisories, ventilation
 from .airspace import AirInputs, read_airspace
 from .awareness import Awareness
@@ -142,6 +142,7 @@ class Room:
         if self.occupied is False and self.holds:
             self.start_vacancy_timer()
         self.manager.register(self)
+        spatial.changed(self.manager)
         if self.air_key or (self.filtration and not self.active.get("purifier")):
             self.schedule_environment()
         if self.wake:
@@ -151,6 +152,7 @@ class Room:
     async def stop(self):
         self.closed = True
         self.manager.detach(self)
+        spatial.changed(self.manager)
         if self.wake:
             await self.wake.stop()
         if self.environment_pending:
@@ -466,11 +468,13 @@ class Room:
             self.next_adjust = self.now() + 300
             if self.occupied and not self.vacancy_cancel:
                 self.schedule("adjust")
+        else:
+            spatial.check_spill(self)
 
     def schedule(self, edge):
         # Coalesce events from one loop turn, giving direct button events priority.
         if self.pending:
-            if edge == "adjust":
+            if edge in ("adjust", "spill"):
                 return
             self.pending.cancel()
         self.pending = self.hass.loop.call_soon(self.evaluate_light, edge)
@@ -485,8 +489,12 @@ class Room:
             return
         if self.awareness.presence() is not (edge != "exit"):
             return
+        now = self.now()
+        spill, daylight = spatial.light_guards(self, edge, now)
+        if edge == "spill" and not spill:
+            return
         reason, plan = light_plan(self.hass, self.cfg, self.bulbs, edge, self.awareness.sleeping(),
-                                  self.now(), night=self.awareness.night())
+                                  now, night=self.awareness.night(), spill=spill, daylight=daylight)
         if plan is None:
             self.report(LIGHTING, "idle", reason=reason)
             return

@@ -79,6 +79,7 @@ def plan_climate(
     thermostat: State, rooms: list[Demand], base: float, unit: str,
     *, native_grid: tuple[str, float, float] | None = None,
     limits: tuple[float, float] | None = None,
+    mixing: dict[str, tuple[str, float]] | None = None,
 ) -> tuple[str, Action | None]:
     """Offset the manual baseline by at most 3 °F, never the previous proposal.
 
@@ -136,6 +137,7 @@ def plan_climate(
         if at_ceiling:
             max_rise = min(guard_high, -RECOVERY_MARGIN[unit])
 
+    mixed = {} if mixing and not (at_floor or at_ceiling) else None
     for room in rooms:
         if limits is not None and not room.requesting:
             continue
@@ -155,10 +157,26 @@ def plan_climate(
             guard_low = max(guard_low, low - measured)
             guard_high = min(guard_high, high - measured)
         if room.requesting:
-            if not at_ceiling:
-                min_rise = max(min_rise, low - measured)
-            if not at_floor:
-                max_rise = min(max_rise, high - measured)
+            if mixed is not None and room.area in mixing:
+                # Blend only comfort requests, never actual temperatures, opposing
+                # room constraints, hard limits or the priority room's sole request.
+                group, volume = mixing[room.area]
+                total, heat, cool = mixed.get(group, (0, 0, 0))
+                mixed[group] = (total + volume, heat + volume * max(0, low - measured),
+                                cool + volume * min(0, high - measured))
+            else:
+                if not at_ceiling:
+                    min_rise = max(min_rise, low - measured)
+                if not at_floor:
+                    max_rise = min(max_rise, high - measured)
+
+    heat_reason, cool_reason = "heat", "cool"
+    if mixed:
+        for total, heat, cool in mixed.values():
+            if heat / total > min_rise:
+                min_rise, heat_reason = heat / total, "volume_weighted_heat"
+            if cool / total < max_rise:
+                max_rise, cool_reason = cool / total, "volume_weighted_cool"
 
     lower = max(safe_low, baseline - delta)
     upper = min(safe_high, baseline + delta)
@@ -168,7 +186,7 @@ def plan_climate(
             return "conflicting_demand", None
         if thermostat.state != HVACMode.HEAT:
             return "mode_mismatch", None
-        reason, requested = "heat", current + min_rise
+        reason, requested = heat_reason, current + min_rise
         lower = max(lower, baseline)
         upper = min(upper, current + guard_high)
     elif max_rise < 0:
@@ -176,7 +194,7 @@ def plan_climate(
             return "conflicting_demand", None
         if thermostat.state != HVACMode.COOL:
             return "mode_mismatch", None
-        reason, requested = "cool", current + max_rise
+        reason, requested = cool_reason, current + max_rise
         lower = max(lower, current + guard_low)
         upper = min(upper, baseline)
     elif ((baseline > target and baseline > current + guard_high)

@@ -101,9 +101,20 @@ Set an optional cooking signal to boost filtration when particles reach the kitc
 
 An outdoor PM2.5 reading can change **Ventilation advisory** to `keep_closed` without hiding an indoor CO₂ or VOC warning. [Try the air quality simulator](https://jwaldrip.github.io/home-aware/air.html).
 
+## Put your rooms on a map
+
+[Home Aware Atlas](https://jwaldrip.github.io/home-aware-atlas/) is a separate, optional dashboard card. It shows live lights, climate, air, occupancy, openings and automation decisions on the same floor plan, 3D cutaway or photographic scene. A closed door can separate the bedroom from the kitchen while the kitchen and living room continue to share a monitor.
+
+1. Build [Home Aware Scan](atlas/ios/) in Xcode. Scan connected rooms on a LiDAR-equipped iPhone or iPad and review the proposed geometry. Keep the `.hascan` capture private.
+2. On a local computer, [convert the capture](atlas/spec/README.md) to `.haatlas`. The converter fuses registered color and depth into surface-aligned Gaussians. Use `--metadata-only` for a smaller file without a photographic scene.
+3. Add [the Atlas repository](https://github.com/jwaldrip/home-aware-atlas) as a dashboard resource in Marketplace. Add `custom:home-aware-atlas` to a dashboard and import the file as a Home Assistant administrator.
+4. Review matched areas, links, contacts and device positions. Use the map in observation first. Activate spatial rules separately, after checking the doors and room dimensions. [Setup and privacy](https://jwaldrip.github.io/home-aware/setup.html#atlas)
+
+A scan never grants control of a light, thermostat or other device. Only the room or HVAC zone controls you enable can automate them. Camera-assisted identification is a separate manual request for one light.
+
 ## Install
 
-Home Aware 0.3.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
+Home Aware 0.4.0 needs Home Assistant 2026.12.0 or newer. It installs from this repository's URL and is not in the default Marketplace catalog.
 
 1. Under **Settings > Marketplace**, install `https://github.com/jwaldrip/home-aware` as an integration, or use the [Add to Home Assistant link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jwaldrip&repository=home-aware&category=integration). Restart Home Assistant when prompted.
 2. Under **Settings > Devices & services**, add the [Home Aware integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=home_aware) and pick the room's area.
@@ -132,7 +143,7 @@ OK
 - Forced control requires heat, cool and off, a supported setpoint step and a remote room temperature. Keep independent equipment safeguards. An outage can prevent a stop.
 - Humidity equipment is adjusted only while it is running. Carbon dioxide and VOC readings produce advisories, never commands.
 - Vents open and never close automatically. Blinds never move while anyone sleeps.
-- There is no custom panel. A room is a standard config entry with standard entities, edited with Configure.
+- Room settings remain under Configure. The optional Atlas map requires an administrator. The captured scene is a snapshot, not a live camera or a simulation of how each fixture lights the photographs.
 
 The [questions and limits](https://jwaldrip.github.io/home-aware/faq.html) page lists every limit and edge case.
 
@@ -144,7 +155,8 @@ The [questions and limits](https://jwaldrip.github.io/home-aware/faq.html) page 
 - [Comfort](https://jwaldrip.github.io/home-aware/comfort.html): thermostats, fans, purifiers, humidity, blinds and vents
 - [HVAC zones](https://jwaldrip.github.io/home-aware/zones.html): one thermostat, its rooms, the priority window, gentle and forced control
 - [Air quality zones](https://jwaldrip.github.io/home-aware/air.html): monitor sharing, doors, cooking, sleep, suggestions and outdoor air
-- [Upgrade and rollback](https://jwaldrip.github.io/home-aware/upgrade.html): moving to 0.3.0 and back
+- [Spatial setup](https://jwaldrip.github.io/home-aware/setup.html#atlas): private capture, device placement and room connections
+- [Upgrade and rollback](https://jwaldrip.github.io/home-aware/upgrade.html): moving to 0.4.0 and back
 - [Recipes](https://jwaldrip.github.io/home-aware/recipes.html): wall buttons, sleep switches, daylight, seasonal limits, alerts and cards
 - [Reference](https://jwaldrip.github.io/home-aware/reference.html): every option, entity, timing and service call
 

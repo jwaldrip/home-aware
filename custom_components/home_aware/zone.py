@@ -7,6 +7,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.temperature import display_temp
 
+from . import spatial
 from .actuator import Recovery
 from .climate_policy import Demand, plan_climate
 from .common import valid, value
@@ -231,7 +232,8 @@ class Zone:
             room.read_metrics()
         demands = [self.demand(room, room in chosen) for room in rooms]
         reason, plan = plan_climate(state, demands, d["base"], unit,
-                                    native_grid=(native, entity.min_temp, entity.max_temp))
+                                    native_grid=(native, entity.min_temp, entity.max_temp),
+                                    mixing=spatial.mixing_groups(self.owner, demands, now))
         if plan and display_temp(hass, plan.data["temperature"], unit, entity.precision) == current:
             reason, plan = "steady", None
         detail = {"reason": reason, "baseline": d["base"], "rooms": [r.area for r in rooms]}

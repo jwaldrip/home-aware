@@ -1,6 +1,7 @@
 {
   "domain": "home_aware",
   "name": "Home Aware",
+  "after_dependencies": ["http"],
   "codeowners": [
     "@jwaldrip"
   ],
@@ -12,5 +13,5 @@
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/jwaldrip/home-aware/issues",
-  "version": "0.3.0"
+  "version": "0.4.0"
 }
