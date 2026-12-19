@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upgrade and rollback · Home Aware</title>
-<meta name="description" content="Upgrading to 0.2.0 keeps every room's settings and adds new controls that start off. Rolling back means switching those controls off, deleting HVAC zones and checking the thermostat.">
+<meta name="description" content="Upgrade Home Aware to 0.3.0 with existing controls intact. Check new air settings and restore a previous configuration safely.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ecede8">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Home Aware">
 <meta property="og:title" content="Upgrade and rollback · Home Aware">
-<meta property="og:description" content="Upgrading to 0.2.0 keeps every room's settings and adds new controls that start off. Rolling back means switching those controls off, deleting HVAC zones and checking the thermostat.">
+<meta property="og:description" content="Upgrade Home Aware to 0.3.0 with existing controls intact. Check new air settings and restore a previous configuration safely.">
 <meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -39,6 +39,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html" aria-current="page"><span>Upgrade and rollback</span></a>
             <ol class="toc"><li><a href="#upgrade">Upgrade</a></li><li><a href="#after">After the upgrade</a></li><li><a href="#rollback">Roll back</a></li></ol></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -59,14 +60,14 @@
   <main id="main">
     <header class="page-head">
       <h1>Upgrade and rollback</h1>
-      <p class="lede">Version 0.2.0 keeps every room you already have exactly as you set it. Everything new, from wake plans to HVAC zones, starts off or empty until you choose it.</p>
+      <p class="lede">Version 0.3.0 keeps your existing rooms and HVAC zones. You choose which rooms share particle readings and which purifiers can run before bed.</p>
     </header>
 
     <section>
       <h2 id="upgrade">Upgrade</h2>
       <ol class="steps">
         <li><span>Make a full backup under Settings › System › Backups.</span></li>
-        <li><span>Install 0.2.0 the way you installed Home Aware, then restart Home Assistant.</span></li>
+        <li><span>Install 0.3.0 the way you installed Home Aware, then restart Home Assistant.</span></li>
         <li><span>Open each room's decision sensors and check they read as they did before the upgrade.</span></li>
       </ol>
       <p>A plain upgrade keeps every room's settings and stored state. Nothing has to be added again.</p>
@@ -75,16 +76,17 @@
     <section>
       <h2 id="after">After the upgrade</h2>
       <ul class="notes">
-        <li>Rooms gain optional sections: Activity and presence, Bedtime and sleep, and Wake plans and alarm. Until you fill them in, a room behaves as it did. <a href="nights.html">Nights and mornings</a></li>
-        <li>A room with wake plans gains Wake control when it has lights and Alarm control when it has an alarm script, both off. A room with lights gains Lighting suggestions, which only advise. Nothing is changed for you.</li>
-        <li>HVAC zones are new entries of their own, and none exists until you add one. A zone starts with HVAC zone control off. <a href="zones.html">HVAC zones</a></li>
-        <li>Changing a room's devices or signals later clears what that room remembers about past nights and its lighting suggestions. Wakes it has already run stay recorded, so none repeats.</li>
+        <li>Existing purifiers keep their targets and low sleep limit. Sharing, cooking signals, pre-cleaning and the sleep exception start unset. Air suggestions never change a setting.</li>
+        <li>For <a href="air.html">shared air</a>, configure the room with the monitor first. Remove any duplicate mapping of that monitor in another room as you join it to the zone. Check the proposals with doors open and closed.</li>
+        <li>Turning a room's controls off stops further writes. It does not turn off the appliances. Changing the room's mapping resets its controls, holds, sleep history and suggestions. Completed wakes stay recorded.</li>
+        <li>If you use ventilation advice in an automation, handle <code>keep_closed</code> and unknown before adding outdoor readings. Only <code>ventilate</code> requests fresh air.</li>
       </ul>
     </section>
 
     <section>
       <h2 id="rollback">Roll back</h2>
-      <p>To return to the behavior of 0.1.0, undo the new parts in this order:</p>
+      <p>To return to 0.2.0, turn off Purifier control in every affected room and check each unit directly. Remove pre-clean schedules, cooking signals, sleep exceptions, door contacts and outdoor monitors from these settings. Give each purifier a local PM2.5 input or unmap it before leaving its air quality zone. Then restore the previous release and restart. Restoring the pre-upgrade backup also restores the old room settings. Check each switch before resuming control.</p>
+      <p>To go back further to 0.1.0, also undo the HVAC zones and room routines:</p>
       <ol class="steps">
         <li><span>Switch HVAC zone control, Alarm control and Wake control off.</span></li>
         <li><span>Delete every HVAC zone under Settings › Devices &amp; services › Home Aware. Each one hands its thermostat back as it goes.</span></li>
@@ -97,7 +99,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

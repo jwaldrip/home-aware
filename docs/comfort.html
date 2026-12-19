@@ -40,6 +40,7 @@
           <li><a href="comfort.html" aria-current="page"><span>Comfort</span></a>
             <ol class="toc"><li><a href="#before">Before you start</a></li><li><a href="#readings">How readings are taken</a></li><li><a href="#thermostat">Shared thermostat</a></li><li><a href="#fan">Circulation fan</a></li><li><a href="#purifier">Particle purifier</a></li><li><a href="#humidity">Humidity equipment</a></li><li><a href="#blind">Blind</a></li><li><a href="#vent">Supply vent</a></li><li><a href="#advisory">Ventilation advisory</a></li><li><a href="#never">What comfort control never does</a></li></ol></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -65,7 +66,7 @@
     <section>
       <h2 id="before">Before you start</h2>
       <ul class="notes">
-        <li>Thermostat, fan, blind and vent control need at least one room temperature sensor. A purifier needs a PM2.5 sensor; humidity equipment needs a humidity sensor; a vent also needs the thermostat that supplies it.</li>
+        <li>Thermostat, fan, blind and vent control need at least one room temperature sensor. Humidity equipment needs a humidity sensor. A vent also needs the thermostat that supplies it. Purifiers can use local or shared PM2.5 readings, or just a pre-clean schedule.</li>
         <li>Comfort limits use your Home Assistant temperature unit. The defaults are 68 to 74&nbsp;°F awake and 66 to 72&nbsp;°F asleep, or 20 to 23.5&nbsp;°C and 19 to 22&nbsp;°C.</li>
         <li>Two optional helpers, an <code>input_number</code> or <code>number</code> each, can replace the awake limits, for example to change them by season. The sleep limits always come from the form.</li>
         <li>Pick each piece of equipment for one room only. Rooms can share a thermostat.</li>
@@ -129,11 +130,12 @@
     <section>
       <h2 id="purifier">Particle purifier</h2>
       <ul class="notes">
-        <li>Use a fan entity that drives the purifier, and map PM2.5 sensors in µg/m³. The target defaults to 10&nbsp;µg/m³.</li>
-        <li>Runs at the lowest speed from the target, the middle speed from 1.5 times the target and full speed from twice the target.</li>
-        <li>Turns off at 80% of the target. Occupancy does not matter; sleep keeps it at the lowest speed.</li>
-        <li>Carbon dioxide and VOC readings never drive it.</li>
-        <li>Waits 10 minutes between its own commands.</li>
+        <li>Choose the fan entity for one purifier. Map each indoor PM2.5 monitor in its own room. Give connected rooms the same <a href="air.html">air quality zone</a> name to use the highest reading across open doors.</li>
+        <li>At the default target of 10&nbsp;µg/m³, normal filtration starts on low at 10, steps to medium at 15 and full at 20, and stops at 8. The steps scale with your target. Empty rooms can still filter.</li>
+        <li>A cooking signal plus a local reading at the source room's target requests full speed across the connected rooms. A scheduled pre-clean requests at least medium before that room's bedtime. Sleep takes priority over both.</li>
+        <li>Set the sleep limit to off, low (default) or medium. A separate PM2.5 exception above the target can allow normal particle control during sleep. Leave it at 0 to keep the limit.</li>
+        <li>Allow 10 minutes between commands. A zone, cooking boost or sleep exception can speed up after 1 minute. Quieting a confirmed automatic run at bedtime and ending a scheduled or shared run that loses its source need not wait.</li>
+        <li>High CO₂, VOC and outdoor PM2.5 never drive the purifier.</li>
       </ul>
     </section>
 
@@ -172,7 +174,8 @@
 
     <section>
       <h2 id="advisory">Ventilation advisory</h2>
-      <p>Map carbon dioxide sensors in ppm or VOC sensors in ppb and the room gets a Ventilation advisory sensor. It reads <code>ventilate</code> at or above either limit, 1000&nbsp;ppm and 250&nbsp;ppb by default. It has no control switch because it never controls anything: open a window or run your own automation from it.</p>
+      <p>Map carbon dioxide sensors in ppm or VOC sensors in ppb. At or above either limit (1000&nbsp;ppm and 250&nbsp;ppb by default), the advisory reads <code>ventilate</code> unless an outdoor check prevents it. Without an outdoor monitor, check conditions outside yourself.</p>
+      <p>With outdoor PM2.5 mapped, any reading at or above the outdoor limit (35&nbsp;µg/m³ by default) gives <code>keep_closed</code>. A missing reading makes the advice unknown unless another outdoor monitor already exceeds the limit. Indoor warnings stay visible in the reasons. Home Aware never operates windows or ventilation equipment.</p>
     </section>
 
     <section>
@@ -188,7 +191,7 @@
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

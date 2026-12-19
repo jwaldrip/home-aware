@@ -40,6 +40,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -69,7 +70,7 @@
         <li>A Home Assistant area for each room. Home Aware keeps one entry per area.</li>
         <li>At least one motion or occupancy sensor, or a pulse such as a door opening.</li>
         <li>Dimmable lights for lighting control. On/off relays can be protected, never controlled.</li>
-        <li>A room temperature sensor for thermostat, fan, blind or vent control. A purifier needs a PM2.5 sensor and humidity equipment needs a humidity sensor.</li>
+        <li>A temperature sensor for thermostat, fan, blind or vent control, and a humidity sensor for humidity equipment. A purifier can use a local PM2.5 sensor, a shared reading or a bedtime pre-clean schedule.</li>
       </ul>
     </section>
 
@@ -116,7 +117,8 @@
           </tbody>
         </table>
       </div>
-      <p>Three collapsed sections hold the comfort controls: temperature, thermostat and circulation; humidity and air quality; blinds and smart vents. <a href="comfort.html">Comfort controls</a> explains each field, and the <a href="reference.html#options">reference</a> lists every range.</p>
+      <p>For shared filtration, configure the room with the monitor first. Under <strong>Air quality zone and outdoor air</strong>, give it a zone name. Select the same name in each connected room. Map the purifier in its own room under <strong>Humidity and air quality</strong>. Check <strong>Airspace PM2.5</strong> and <strong>Purifier decision</strong> with each door open and closed before enabling any purifier.</p>
+      <p><a href="air.html">Try an air quality zone</a> or check the <a href="comfort.html">comfort controls</a> and <a href="reference.html#options">field ranges</a>.</p>
     </section>
 
     <section>
@@ -196,7 +198,7 @@ button.study_home_aware_study_resume_automation</code></pre>
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

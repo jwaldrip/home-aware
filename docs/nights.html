@@ -40,6 +40,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html"><span>Recipes</span></a></li>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -104,7 +105,7 @@
         <li><strong>Sleep sound player</strong>, optional: a media player, the <strong>Player attribute</strong> that names what it plays, <code>current_favorite_name</code> by default, and the <strong>Value that signals sleep</strong>, <code>Hush</code> by default, matched without regard to case. While the player is playing that value, the room is asleep.</li>
         <li>While the player is off, idle, paused or in standby, or playing anything else, only the sleep signals count. A player that is unavailable, or playing with no readable value, counts as unknown.</li>
       </ul>
-      <p>Asleep stops the entry turn-on and adjustment, keeps fans and purifiers at their lowest speed, keeps the blind still and uses the room's sleep comfort limits. <a href="how-it-works.html#sleep">Sleep in detail</a></p>
+      <p>Sleep prevents entry lighting and adjustments, keeps the circulation fan on low, keeps the blind still and applies the room's sleep comfort limits. A purifier can <a href="air.html">pre-clean before bed</a>, then follow its own sleep speed limit and optional particle exception. <a href="how-it-works.html#sleep">Sleep in detail</a></p>
     </section>
 
     <section>
@@ -253,7 +254,7 @@ sequence:
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

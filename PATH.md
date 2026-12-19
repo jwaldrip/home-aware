@@ -8,6 +8,12 @@ Install the public repository by URL under Settings > Marketplace, restart Home 
 
 Physical switch latency and appliance response require a test on the installed hardware. Record the integration version, the observed response and any conflicting writer before enabling more rooms. No automated test uses a live home.
 
+## Air quality zones
+
+Give two rooms the same air quality zone name. Map a PM2.5 monitor in the first and a three-speed purifier and door contact in the second. With the door open and the first room reading 25 µg/m³, look for a full-speed proposal in the second room. No command should run until Purifier control is on. Closing the door ends the confirmed automatic run in the room without a monitor. A new spike outside that room must not restart it.
+
+Run `python -m unittest discover -s tests -p 'test_air_path.py' -v`. Expect `air_observe=0 shared=100 closed=off isolated_starts=0` and `OK`. Run `python -m unittest discover -s tests -p 'test_filtration.py' -v` for quiet hours, manual changes and schedules. These checks use synthetic equipment. On physical devices, verify that open doors read on, check the monitor's report interval, and check each purifier's speed and manual hold before enabling another room. Leave competing writers off. To stop automatic writes, turn Purifier control off and check the unit's power directly.
+
 ## HVAC zones and room routines
 
 Add rooms with temperature sensors. In Home Aware, add an HVAC zone, select one thermostat and its rooms, and pick the room that should take priority. Set a daily window crossing midnight and check the decision before enabling anything. Verify that a room at the safety limit can stop a forced cycle even when it is vacant. A manual change must cancel pending commands. Switching a zone off must not leave a forced setpoint running.

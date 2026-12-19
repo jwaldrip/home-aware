@@ -39,6 +39,7 @@
           <li><a href="decisions.html"><span>Decisions</span></a></li>
           <li><a href="comfort.html"><span>Comfort</span></a></li>
           <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html"><span>Air quality zones</span></a></li>
           <li><a href="migration.html"><span>Migration</span></a></li>
           <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
           <li><a href="recipes.html" aria-current="page"><span>Recipes</span></a>
@@ -50,7 +51,7 @@
       </details>
     </div>
     <dl>
-      <dt>Version</dt><dd>0.2.0</dd>
+      <dt>Version</dt><dd>0.3.0</dd>
       <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
       <dt>License</dt><dd>MIT</dd>
     </dl>
@@ -79,7 +80,7 @@
 
     <section>
       <h2 id="sleep-switch">A sleep switch by the bed</h2>
-      <p>Create a Toggle helper named Bedroom asleep under Settings › Devices &amp; services › Helpers and add it to the bedroom under Sleep signals. While it is on there is no entry turn-on or adjustment, the thermostat uses the sleep limits, fans and purifiers stay at their lowest speed, and the blind stays still.</p>
+      <p>Create a Toggle helper named Bedroom asleep under Settings › Devices &amp; services › Helpers and add it to the bedroom under Sleep signals. While it is on there is no entry lighting or adjustment. The thermostat uses the sleep limits, the circulation fan stays on low, the purifier follows its <a href="air.html">sleep settings</a> and the blind stays still.</p>
       <p>Switch it off in the morning with an automation:</p>
       <pre><code>alias: Bedroom awake
 triggers:
@@ -195,7 +196,7 @@ sequence:
   </main>
 </div>
 <footer class="foot">
-  <span>Home Aware 0.2.0</span>
+  <span>Home Aware 0.3.0</span>
   <a href="https://github.com/jwaldrip/home-aware">Source</a>
   <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
   <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>

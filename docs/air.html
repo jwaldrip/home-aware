@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air quality zones · Home Aware</title>
+<meta name="description" content="Rooms that share air can share a PM2.5 reading. Name the same air quality zone on each room, and every purifier answers the highest fresh reading among the rooms whose doors are open, with pre-clean before bedtime, a quiet sleep cap and outdoor smoke advice. Everything new starts off.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ecede8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Aware">
+<meta property="og:title" content="Air quality zones · Home Aware">
+<meta property="og:description" content="Rooms that share air can share a PM2.5 reading. Name the same air quality zone on each room, and every purifier answers the highest fresh reading among the rooms whose doors are open, with pre-clean before bedtime, a quiet sleep cap and outdoor smoke advice. Everything new starts off.">
+<meta property="og:image" content="https://jwaldrip.github.io/home-aware/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Home Aware logo beside a plan of a study with its lights, sensors and equipment numbered.">
+<meta name="twitter:card" content="summary_large_image">
+<script src="assets/site.js" defer></script>
+<style>
+/* Air quality zone bench: the plan of a made-up floor beside one room's form. */
+.air-stage { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1px; background: var(--ink); border-bottom: 1px solid var(--ink); }
+.air-stage > * { background: var(--film); min-width: 0; }
+.air-left { display: flex; flex-direction: column; }
+.air-plan { margin: 0; padding: 1rem 1.1rem 1.1rem; border-bottom: 1px solid var(--ink); }
+.air-plan [data-plan] svg { display: block; width: 100%; height: auto; max-width: 40rem; margin: 0 auto; }
+.air-plan figcaption { max-width: none; }
+.air-plan .room { cursor: pointer; }
+.air-plan .room:focus-visible, .air-plan .door:focus-visible { outline: none; }
+.air-plan .room:focus-visible .edge, .air-plan .door:focus-visible .hit { stroke: var(--amber); stroke-width: 4; }
+.air-plan .door { cursor: pointer; }
+.air-plan text { font-family: var(--label); fill: var(--ink); }
+.air-plan text.name { font-weight: 700; font-size: 16px; }
+.air-plan text.pm { font: 600 14px var(--mono); }
+.air-plan text.note { font-size: 12.5px; fill: var(--ink-soft); }
+.air-plan text.unit { font-size: 12px; fill: var(--ink-soft); }
+.air-plan text.red { fill: var(--red); font-weight: 700; }
+.air-key { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .9rem; color: var(--ink-soft); }
+.air-key li { display: flex; align-items: center; gap: .4rem; }
+.air-key svg { flex: none; }
+.air-form { padding: 1rem 1.1rem 1.1rem; }
+.air-form h3 { margin: 0 0 .2rem; font-size: 1.1rem; }
+.air-form .small { margin: 0 0 .8rem; }
+.air-form .pick-room { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin: 0 0 .9rem; font-weight: 700; }
+.air-form .section { border-top: 1px solid var(--ink); padding: .6rem 0 .2rem; }
+.air-form .section h4 { margin: 0 0 .55rem; font: 700 .98rem/1.3 var(--label); }
+.air-form .rows { grid-template-columns: minmax(0, 1fr) minmax(0, 10.6rem); gap: .5rem .8rem; }
+.air-form .rows .name { font-weight: 400; font-size: .92rem; line-height: 1.3; }
+.air-form .ent { font: 500 .78rem/1.35 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.air-form .ent.none { color: var(--ink-soft); font-family: var(--label); font-size: .9rem; }
+.bench .air-form input, .bench .air-form .rows select { width: 100%; }
+.bench .air-form input[type="text"] { font: 500 .95rem/1.2 var(--mono); color: var(--ink); background: #f8f8f4; border: 1px solid var(--ink); border-radius: 2px; padding: .3rem .35rem; min-height: 2.1rem; }
+.bench .air-form [aria-invalid="true"] { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+.air-form .group { margin: .5rem 0 0; font-size: .88rem; color: var(--ink-soft); }
+.air-night { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--hair); flex: 1; }
+.air-night > :last-child { grid-column: 1 / -1; }
+.air-night > * { background: var(--film); padding: .8rem 1.1rem; margin: 0; min-width: 0; }
+.air-night legend { padding: 0; margin: 0 0 .5rem; font: 700 1rem/1.2 var(--label); float: left; width: 100%; }
+.air-night legend + * { clear: both; }
+.air-night p { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin: 0 0 .5rem; font-size: .95rem; }
+.bench .air-night select { max-width: 100%; }
+#ap-scrub-help { grid-column: 1 / -1; }
+.air-read { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1px; background: var(--hair); }
+.air-read > * { background: var(--film); padding: 1rem 1.1rem; min-width: 0; }
+.air-read h3 { margin: 0 0 .6rem; font-size: 1.05rem; }
+.air-read pre { margin: 0 0 1rem; max-width: none; font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.air-read .log { max-height: 22rem; }
+.air-votes { margin: 1.4rem 0 1.6rem; border: 2px solid var(--ink); max-width: 68rem; font-family: var(--label); }
+.air-votes .bench-head { border-bottom: 0; }
+.air-vote-row { padding: .9rem 1.1rem; border-top: 1px solid var(--ink); }
+.air-vote-row h3 { margin: 0 0 .3rem; font-size: 1.02rem; }
+.air-vote-row p { margin: 0 0 .6rem; }
+.air-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; margin: 0 0 .7rem; padding: 0; list-style: none; max-width: 44rem; }
+.air-days button { display: block; width: 100%; min-height: 2.6rem; padding: .2rem 0; font: 700 .8rem/1.1 var(--label); color: var(--ink); background: #f8f8f4; border: 1px solid var(--ink); border-radius: 2px; cursor: pointer; }
+.air-days button[data-vote="down"] { background: var(--ink); color: var(--film); }
+.air-days button[data-vote="up"] { background: var(--amber); }
+.air-days button span { display: block; font-weight: 400; font-size: .72rem; }
+.air-votes pre { margin: 0; max-width: none; font-size: .8rem; }
+.air-votes .stamp { cursor: pointer; padding: .55rem .9rem .5rem; font-size: .95rem; }
+.air-vote-out { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem 1.2rem; align-items: start; padding: .9rem 1.1rem; border-top: 1px solid var(--ink); background: var(--film-deep); }
+.air-vote-out p { margin: 0 0 .5rem; }
+@media (max-width: 860px) {
+  .air-stage { grid-template-columns: minmax(0, 1fr); }
+  .air-night { border-bottom: 1px solid var(--ink); }
+  .air-read { grid-template-columns: minmax(0, 1fr); }
+  .air-vote-out { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .air-night { grid-template-columns: minmax(0, 1fr); }
+  .bench-run #ap-scrub-help { order: 4; flex: 1 1 100%; }
+  .air-days button { min-height: 2.3rem; font-size: .72rem; }
+  .air-days button span { font-size: .62rem; }
+  .air-days { gap: 2px; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sheet">
+  <header class="block">
+    <a class="home" href="./"><img src="assets/logo.svg" width="1074" height="232" alt="Home Aware"></a>
+    <div class="index">
+      <details open>
+        <summary>Sheets</summary>
+        <nav aria-label="Documentation">
+          <ol>
+          <li><a href="./"><span>Overview</span></a></li>
+          <li><a href="setup.html"><span>Setup</span></a></li>
+          <li><a href="how-it-works.html"><span>How it works</span></a></li>
+          <li><a href="nights.html"><span>Nights and mornings</span></a></li>
+          <li><a href="decisions.html"><span>Decisions</span></a></li>
+          <li><a href="comfort.html"><span>Comfort</span></a></li>
+          <li><a href="zones.html"><span>HVAC zones</span></a></li>
+          <li><a href="air.html" aria-current="page"><span>Air quality zones</span></a>
+            <ol class="toc"><li><a href="#fields">The room's own form</a></li><li><a href="#try">Try a zone</a></li><li><a href="#sharing">Sharing a reading</a></li><li><a href="#doors">Interior doors</a></li><li><a href="#cooking">Cooking</a></li><li><a href="#bedtime">Pre-clean and the sleep cap</a></li><li><a href="#outdoor">Outdoor smoke</a></li><li><a href="#suggestions">Air suggestions</a></li><li><a href="#timing">Control, holds and timing</a></li><li><a href="#before">Before control goes on</a></li></ol></li>
+          <li><a href="migration.html"><span>Migration</span></a></li>
+          <li><a href="upgrade.html"><span>Upgrade and rollback</span></a></li>
+          <li><a href="recipes.html"><span>Recipes</span></a></li>
+          <li><a href="reference.html"><span>Reference</span></a></li>
+          <li><a href="faq.html"><span>Questions and limits</span></a></li>
+          </ol>
+        </nav>
+      </details>
+    </div>
+    <dl>
+      <dt>Version</dt><dd>0.3.0</dd>
+      <dt>Requires</dt><dd>Home Assistant 2026.12.0 or newer</dd>
+      <dt>License</dt><dd>MIT</dd>
+    </dl>
+    <p class="source"><a href="https://github.com/jwaldrip/home-aware">Source on GitHub</a></p>
+  </header>
+  <main id="main">
+    <header class="page-head">
+      <h1>Air quality zones</h1>
+      <p class="lede">Rooms that share air can share a particle reading. Give each one the same air quality zone and every purifier answers the highest fresh PM2.5 among the rooms whose doors are open. Each room keeps its own purifier, target, hold and bedtime, and everything new starts off.</p>
+    </header>
+
+    <section>
+      <h2 id="fields">The room's own form</h2>
+      <p>There is no zone entry and no zone switch. Open Settings › Devices &amp; services › Home Aware, choose a room and press <strong>Configure</strong>. The settings sit in two sections of the same form, and each can be left at its default. A room from 0.2 keeps its mapping, its Purifier control setting and its holds until you change them.</p>
+      <div class="schedule-wrap">
+        <table>
+          <caption>New fields</caption>
+          <thead><tr><th scope="col">Field</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" colspan="3">Humidity and air quality</th></tr>
+            <tr><th scope="row">Pre-clean before bedtime</th><td>0, off</td><td>Minutes, 0 to 180, before the room's own bedtime to run the purifier at least at medium. Needs a purifier and a bedtime.</td></tr>
+            <tr><th scope="row">Maximum purifier speed during sleep</th><td>Low</td><td>Off, Low or Medium. The fastest the purifier may run while the room is asleep.</td></tr>
+            <tr><th scope="row">Lift sleep cap at PM2.5</th><td>0, never</td><td>µg/m³, 0 to 500. At or above it the cap lifts. Anything but 0 has to sit above the room's PM2.5 target.</td></tr>
+            <tr><th scope="row" colspan="3">Air quality zone and outdoor air</th></tr>
+            <tr><th scope="row">Air quality zone</th><td>empty, standalone</td><td>A name. Rooms with the same name share readings. Spaces at the ends and capital letters do not count, and the form offers the names other rooms already use.</td></tr>
+            <tr><th scope="row">Interior doors</th><td>none</td><td>Door or opening sensors, on for open. Any one open connects the room. Needs a zone.</td></tr>
+            <tr><th scope="row">Cooking signal</th><td>none</td><td>One entity that is on while someone cooks, such as an input boolean or a binary sensor. Needs the room's own PM2.5 sensor.</td></tr>
+            <tr><th scope="row">Outdoor PM2.5 sensors</th><td>none</td><td>Outside readings for the Ventilation advisory. Needs a carbon dioxide or VOC sensor in the room.</td></tr>
+            <tr><th scope="row">Outdoor smoke limit</th><td>35&nbsp;µg/m³</td><td>1 to 500. At or above it the advisory reads <code>keep_closed</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="notes">
+        <li>One purifier per room, under that room's own Purifier control. A zone can hold any number of rooms, and none of them can drive another's purifier.</li>
+        <li>A room in a named zone gains <strong>Airspace PM2.5</strong>, the reading its purifier uses, with <code>basis</code>, <code>source</code>, <code>doors</code>, <code>airspace</code> and <code>cooking</code> attributes. A room with a purifier gains <strong>Air suggestions</strong> and a <strong>Clear air suggestions</strong> button.</li>
+        <li>The Purifier decision adds <code>pm25</code>, <code>basis</code>, <code>source</code>, <code>airspace</code>, <code>doors</code> and <code>regime</code>. The regime is <code>awake</code>, <code>preclean</code>, <code>sleep</code>, <code>sleep_exception</code> or <code>cooking</code>.</li>
+        <li>Shared readings never reach the thermostat, the fans or the vents.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="try">Try a zone</h2>
+      <p>This preview plans with the same rules as the integration's purifier policy and air quality zone runtime, on a made-up floor through one made-up evening with made-up air. It is a drawing to learn from, not a measurement of a house. Home Assistant's own room form is a normal settings dialog, and nothing on this page connects to it.</p>
+      <ol class="steps walk">
+        <li><span>Press <b>Play</b>. Purifier control is off in every room, so the decisions only say what they would send. At 18:00 the cooking signal comes on; once the kitchen passes its own 10&nbsp;µg/m³ target, the living room and both bedrooms, all connected, would run their purifiers at full speed.</span></li>
+        <li><span>Switch <b>Purifier control</b> on. Watch the small bedroom, which has no sensor of its own, pre-clean at medium from 19:40. At its 20:00 bedtime the pre-clean ends and the door closes, leaving it nothing to read, so it stops at once with <code>preclean_complete</code>.</span></li>
+        <li><span>Click the bedroom door on the plan until it reads <b>closed</b>. The bedroom is isolated: the cooking reaches neither its reading nor its purifier.</span></li>
+        <li><span>Tick <b>Smoky night</b>. Outdoor PM2.5 passes the 35&nbsp;µg/m³ smoke limit and the living room's Ventilation advisory reads <code>keep_closed</code>, still listing its high carbon dioxide. Then give the bedroom a <b>Lift sleep cap at PM2.5</b> of 20: the cap lifts each time the closed bedroom reaches 20, releases at 18 or below, and the purifier comes back down to the cap at its next command, after the usual 10 minute wait.</span></li>
+        <li><span>Tick <b>Turned off by hand</b>. The bedroom is held for 60 minutes and sends nothing; then it plans again from the purifier as you left it.</span></li>
+      </ol>
+
+      <div class="bench" data-air-bench>
+        <div class="bench-head"><b>Air quality zone preview</b><span>Illustrative only. PM2.5 in µg/m³, purifiers with three speeds at 33, 66 and 100%.</span></div>
+        <div class="air-stage">
+          <div class="air-left">
+          <figure class="air-plan">
+            <div data-plan></div>
+            <figcaption class="small">The floor at the time on the clock. Click a room to read its form and decision, or a door to change it. Each purifier fills one bar per speed.</figcaption>
+            <ul class="air-key" aria-hidden="true">
+              <li><svg width="22" height="14"><rect x="1" y="1" width="20" height="12" fill="#ffdabb" stroke="#222524"/></svg>connected to the zone</li>
+              <li><svg width="22" height="14"><defs><pattern id="ak-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="#6e736f" stroke-width="1.1"/></pattern></defs><rect x="1" y="1" width="20" height="12" fill="url(#ak-h)" stroke="#222524"/></svg>isolated by its doors</li>
+              <li><svg width="22" height="14"><rect x="1" y="1" width="20" height="12" fill="#ecede8" stroke="#222524"/></svg>standalone, no zone</li>
+              <li><svg width="16" height="14"><path d="M2 12L8 2L14 12Z" fill="#222524"/></svg>highest reading</li>
+            </ul>
+          </figure>
+          <div class="air-night">
+          <fieldset>
+            <legend>Kitchen</legend>
+            <p><label><input type="checkbox" id="ap-cook" checked> Cooking</label> <input type="time" id="ap-cook-at" value="18:00" aria-label="Cooking starts"> <span class="small">for 40 minutes</span></p>
+          </fieldset>
+          <fieldset>
+            <legend>Doors</legend>
+            <p><label for="ap-door-bedroom">Bedroom</label> <select id="ap-door-bedroom" data-door="bedroom"><option value="bedtime" selected>closes at bedtime</option><option value="closed">closed</option><option value="open">open</option></select></p>
+            <p><label for="ap-door-small">Small bedroom</label> <select id="ap-door-small" data-door="small"><option value="bedtime" selected>closes at bedtime</option><option value="closed">closed</option><option value="open">open</option></select></p>
+          </fieldset>
+          <fieldset>
+            <legend>Night</legend>
+            <p><label><input type="checkbox" id="ap-smoke"> Smoky night</label></p>
+            <p><label><input type="checkbox" id="ap-drop"> Outdoor sensor drops out</label> <span class="small">23:00 to 01:00</span></p>
+            <p><label><input type="checkbox" id="ap-hand"> Turned off by hand</label> <input type="time" id="ap-hand-at" value="23:30" aria-label="Bedroom purifier turned off at"> <span class="small">bedroom</span></p>
+          </fieldset>
+          </div>
+          </div>
+          <div class="air-form" data-form></div>
+        </div>
+        <div class="bench-run">
+          <button type="button" class="stamp" data-play>Play</button>
+          <label class="scrub"><span>Time</span> <input type="range" min="0" max="900" step="1" value="0" data-scrub aria-describedby="ap-scrub-help"></label>
+          <label class="consent"><input type="checkbox" role="switch" data-control> Purifier control</label>
+          <p class="tally"><output data-clock>17:00</output> · <span data-tally>Calls sent: 0</span></p>
+          <p class="small" id="ap-scrub-help">The evening runs from 17:00 to 08:00. Drag, use the arrow keys, or click the chart. Purifier control here stands for the switch in every room at once.</p>
+        </div>
+        <p class="bench-error" role="status" data-error hidden></p>
+        <figure class="bench-plot">
+          <div class="plot" data-chart></div>
+          <figcaption class="small">PM2.5 through the evening: each room's own sensor, and outdoors as the thin grey line. Shaded: cooking. Underneath, one strip per purifier: its speed as a bar, pale while that room is asleep, solid triangles for calls sent, open triangles for calls only proposed, and a red outline while the room is held.</figcaption>
+          <table class="legend" data-legend></table>
+        </figure>
+        <div class="air-read">
+          <div>
+            <h3 data-dec-title>Purifier decision</h3>
+            <pre data-decision aria-live="polite"></pre>
+            <h3 data-space-title>Airspace PM2.5</h3>
+            <pre data-space></pre>
+          </div>
+          <div>
+            <h3>Living room ventilation advisory</h3>
+            <pre data-advisory></pre>
+            <p class="small">The living room maps a carbon dioxide sensor and an outdoor PM2.5 sensor on the balcony. The other rooms have no advisory.</p>
+          </div>
+          <div>
+            <h3>The evening so far</h3>
+            <ol class="log" data-log></ol>
+          </div>
+        </div>
+      </div>
+      <noscript><p class="redline"><strong>The preview needs JavaScript.</strong> The sections below describe the same rules in words.</p></noscript>
+    </section>
+
+    <section>
+      <h2 id="sharing">Sharing a reading</h2>
+      <ul class="notes">
+        <li>Rooms join a zone by name alone. <code>Main floor</code>, <code>main floor</code> and <code>Main floor </code> are the same zone. An empty name keeps the room standalone, exactly as before.</li>
+        <li>A connected room's purifier uses the highest PM2.5 among itself and the other connected, loaded rooms of its zone that map a PM2.5 sensor. Its decision reads <code>basis: airspace</code> and names the room the reading came from in <code>source</code>.</li>
+        <li>Only fresh readings count: a PM2.5 sensor in µg/m³, inside 0 to 2000, updated within the last hour, and never a state restored after a restart.</li>
+        <li>An isolated room uses its own reading (<code>basis: isolated</code>) and a standalone room uses its own (<code>basis: local</code>). The room's own PM2.5 measurement sensor always shows only its own sensors.</li>
+        <li>Each room keeps its own target, hold, bedtime and sleep. A connected room with a target of 15 does not start for a reading of 12, even when the room it came from has a target of 10.</li>
+        <li>Map each monitor once per zone. The form refuses the same PM2.5 sensor in two rooms of one zone, because the copy would carry its reading past a closed door. An outdoor sensor can never be an indoor one, in this room or another.</li>
+        <li>A purifier without a PM2.5 sensor of its own is allowed in a zone where another room maps one, or with a bedtime and a pre-clean as a pre-clean-only purifier. The form checks the peers when you save, and still lets you edit or remove the last sensor of a zone.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="doors">Interior doors</h2>
+      <ul class="notes">
+        <li>No doors configured: the room is always connected. An open plan kitchen and living room need none.</li>
+        <li>With doors: any one reporting on (open) connects the room. All closed isolates it. So does a door that is unknown, unavailable or restored with none of the others verified open.</li>
+        <li>An isolated room neither gives its reading to the zone nor takes the zone's. A closed bedroom door keeps cooking smoke out of the bedroom's decision, and keeps the bedroom's own reading out of the kitchen's.</li>
+        <li>Doors need a zone name. The form refuses them on a standalone room.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="cooking">Cooking</h2>
+      <ul class="notes">
+        <li>Cooking counts while the signal is on <em>and</em> the room that maps it reads at or above its own PM2.5 target. A pan on low heat that the kitchen cleans up itself does not boost the whole floor.</li>
+        <li>Then every connected, awake room in the zone runs its purifier at full speed, regime and reason <code>cooking</code>, even a room whose own target is higher.</li>
+        <li>Cooking never wakes a sleeping room's purifier past its cap, never acts while sleep is unknown, and never starts a purifier without a reading.</li>
+        <li>The form refuses a cooking signal in a room without its own PM2.5 sensor, a signal from Home Aware itself, and equipment or a control switch standing in for cooking.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="bedtime">Pre-clean and the sleep cap</h2>
+      <h3>Pre-clean</h3>
+      <ul class="notes">
+        <li>From the set number of minutes before the room's own bedtime until bedtime, the purifier runs at least at medium, regime and reason <code>preclean</code>, even at a reading of 0 and even with no reading at all. A higher demand still wins.</li>
+        <li>It follows the room's stay condition, crosses midnight when bedtime does, and ends early if the room falls asleep first.</li>
+        <li>When pre-clean ends with no reading to go on, Home Aware turns off the run it started (<code>preclean_complete</code>) and nothing else.</li>
+      </ul>
+      <h3>Maximum purifier speed during sleep</h3>
+      <ul class="notes">
+        <li>Off turns the purifier off for the night (<code>sleep_off</code>). Low and Medium let it run as the reading asks, never faster than the cap (<code>sleep_cap</code>). Low is the default, as in 0.2.</li>
+        <li>When the room falls asleep, a confirmed run that Home Aware set while the room was awake comes down to the cap at once, without the usual wait. Once the room is asleep, every later change waits the usual 10 minutes.</li>
+        <li>While sleep is unknown, a purifier is never started or sped up.</li>
+      </ul>
+      <h3>Lift sleep cap at PM2.5</h3>
+      <ul class="notes">
+        <li>At or above this reading the room filters as if awake: low from the target, medium from 1.5 times it and full from twice it. Reason <code>pm25_exception</code>, regime <code>sleep_exception</code>.</li>
+        <li>The lift starts only when the reading reaches the lift value. A purifier still running above the cap from before bedtime does not count as lifted.</li>
+        <li>Once lifted, it stays lifted while the purifier runs above the cap, and releases when the reading is at or below the lift value minus 20% of the target. With a target of 10 and a lift at 20, that is 18. The purifier then returns to the cap at its next command, after the usual 10 minute wait.</li>
+        <li>0, the default, never lifts the cap. Anything else has to sit above the room's PM2.5 target.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="outdoor">Outdoor smoke and ventilation advice</h2>
+      <p>Outdoor sensors change only the Ventilation advisory, which still controls nothing. It gains <code>outdoor_pm25</code>, the highest fresh outdoor reading, and <code>outdoor</code>: <code>clear</code>, <code>smoke</code> or <code>unknown</code>.</p>
+      <dl class="states">
+        <dt>keep_closed</dt><dd>Any outdoor reading is at or above the outdoor smoke limit. The reasons add <code>outdoor_smoke</code> and keep <code>co2_high</code> or <code>voc_high</code>: high indoor gas behind closed windows is still high, and the advisory never turns it into an all-clear.</dd>
+        <dt>unknown</dt><dd>Every outdoor sensor is missing, or the ones left read below the limit while another is missing. The reasons add <code>outdoor_unknown</code>. One smoke reading is enough for keep_closed; a partial clear set is not enough for anything.</dd>
+        <dt>ventilate, within_limits</dt><dd>Outdoor air is clear. The advisory works as before.</dd>
+      </dl>
+      <p class="redline"><strong>Home Aware opens no windows and diagnoses no smoke.</strong> A reading above a number you chose is not a safety system, a fire alarm or advice about your health. Follow local air quality alerts.</p>
+    </section>
+
+    <section>
+      <h2 id="suggestions">Air suggestions</h2>
+      <p>When someone keeps correcting the purifier the same way, Home Aware suggests a setting. It never changes one. A vote needs an automatic command Home Aware sent and saw confirmed within 15 seconds, then, within 10 minutes, a speed or power change that Home Assistant attributes directly to a user, or the reported result of a user's own service call to that purifier, left alone for 2 minutes. Changes on the unit's own panel, automations, scenes, presets and any change without a user behind it never vote.</p>
+      <ul class="notes">
+        <li>One vote per setting per local date. A suggestion needs votes on 3 or more dates in the last 14, all asking for the same direction.</li>
+        <li>Awake corrections suggest a whole-number PM2.5 target from 1 to 100, at least 2 away from the current one. Corrections while the sleep cap holds suggest Off, Low or Medium. Turning down a lifted cap suggests a higher lift value, at least 5 more, up to 500.</li>
+        <li>Pre-clean and cooking runs never vote. The room keeps only dates and proposed values, never who made a change.</li>
+        <li><strong>Clear air suggestions</strong> forgets them.</li>
+      </ul>
+      <div class="air-votes" data-votes>
+        <div class="bench-head"><b>Fourteen evenings</b><span>Click a date to add a correction; click again to change or remove it.</span></div>
+        <div class="air-vote-row">
+          <h3>Bedroom, asleep, cap Medium</h3>
+          <p class="small">Home Aware ran the purifier at medium; someone turned it down to low.</p>
+          <ol class="air-days" data-days="bedroom"></ol>
+        </div>
+        <div class="air-vote-row">
+          <h3>Living room, awake, target 15</h3>
+          <p class="small">Dark: turned up to medium while low ran at about 16&nbsp;µg/m³. Amber: turned off while low ran at about 13&nbsp;µg/m³.</p>
+          <ol class="air-days" data-days="living"></ol>
+        </div>
+        <div class="air-vote-out">
+          <div>
+            <p data-vote-say></p>
+            <pre data-vote-yaml></pre>
+          </div>
+          <button type="button" class="stamp" data-vote-clear>Clear air suggestions</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="timing">Control, holds and timing</h2>
+      <ul class="notes">
+        <li>Purifier control is the room's existing switch and still starts off. While it is off, the decision only proposes. Nothing here adds a switch for the zone.</li>
+        <li>The purifier waits 10 minutes between its own commands. It waits 1 minute instead when a room in a zone, cooking or a lifted sleep cap calls for a start or a faster speed, so a pan on the stove is met quickly.</li>
+        <li>When the room falls asleep, a confirmed run Home Aware set while the room was awake comes down to the sleep cap at once. Once the room is asleep and capped, other changes, turning off for clean air included, wait the usual 10 minutes.</li>
+        <li>When every reading disappears, Home Aware ends a confirmed run it started, at once: <code>preclean_complete</code> for a pre-clean run, <code>air_source_lost</code> for a run on a reading borrowed from the zone. Without a reading it never turns off a purifier someone else turned on.</li>
+        <li>With a valid reading, a running purifier that is not held is regulated like any other, whoever turned it on.</li>
+        <li>A change to the purifier that Home Aware did not make, or did not see confirmed, holds the room's purifier for the room's manual hold, 60 minutes by default. While it is held, Home Aware sends it nothing. Resume automation ends the hold.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 id="before">Before control goes on</h2>
+      <ol class="steps">
+        <li><span>Map each indoor PM2.5 monitor to exactly one room. A room can have several, or none when another room in its zone has one. Map the room's own purifier, and check the readings in Developer tools.</span></li>
+        <li><span>Give the rooms that share air the same zone name. Add the door sensors of every room with a door that closes.</span></li>
+        <li><span>Turn off any other automation, scene or schedule that writes the same purifiers.</span></li>
+        <li><span>Leave Purifier control off for an evening and read Airspace PM2.5 and the Purifier decision in each room: <code>basis</code>, <code>source</code>, <code>doors</code> and the proposed speed.</span></li>
+        <li><span>Set the sleep cap and any lift value, then switch Purifier control on one room at a time.</span></li>
+      </ol>
+      <p class="redline"><strong>Nothing here has been measured on a physical purifier or sensor.</strong> How quickly a unit reports its speed, how a sensor's averaging delays a cooking spike, and how well a door sensor reports all need a check on your own equipment.</p>
+    </section>
+  </main>
+</div>
+<footer class="foot">
+  <span>Home Aware 0.3.0</span>
+  <a href="https://github.com/jwaldrip/home-aware">Source</a>
+  <a href="https://github.com/jwaldrip/home-aware/issues">Issues</a>
+  <a href="https://github.com/jwaldrip/home-aware/blob/HEAD/LICENSE">MIT License</a>
+  <span>An independent custom integration for Home Assistant.</span>
+</footer>
+<script>
+// Air quality zone preview. Everything below runs in this page; nothing is fetched or sent.
+(() => {
+  "use strict";
+
+  // ---------------------------------------------------------------------------
+  // Policy: a port of air.py (plan_purifier, cap_purifier, exception_active,
+  // ventilation) for a purifier with three speeds, 33, 66 and 100%.
+  // ---------------------------------------------------------------------------
+  const SPEEDS = [33, 66, 100];
+  const NAMES = ["off", "low", "medium", "high"];
+  const CAP = { off: 0, low: 1, medium: 2 };
+
+  const level = (fan) => (!fan.on ? 0 : fan.pct <= SPEEDS[0] + 1 ? 1 : fan.pct <= SPEEDS[1] + 1 ? 2 : 3);
+  const stop = (fan, reason) => (fan.on ? [reason, { service: "fan.turn_off", data: {} }] : ["already_off", null]);
+
+  function regulate(fan, reading, start, spacing, margin, sleeping, reason, clear, sleepSpeed, boost) {
+    const running = fan.on;
+    if (!boost && reading !== null) {
+      if (reading <= start - margin) return stop(fan, clear);
+      if (!running && reading < start) return ["below_threshold", null];
+    }
+    if (sleeping === null) return ["sleep_unknown", null];
+    const current = running ? fan.pct : 0;
+    let index = 0;
+    if (reading !== null) {
+      for (const k of [1, 2]) {
+        const threshold = start + k * spacing;
+        if (reading >= threshold || (current >= SPEEDS[k] - 1 && reading > threshold - margin)) index = k;
+      }
+    }
+    let requested;
+    if (sleeping) {
+      const cap = sleepSpeed === "medium" ? 1 : 0;
+      requested = SPEEDS[Math.min(index, cap)];
+      if (running && current <= requested + 1 && cap === 0) return ["sleep_speed", null];
+      reason = "sleep_cap";
+    } else if (boost === "cooking" || (boost === "preclean" && index < 2)) {
+      requested = SPEEDS[boost === "cooking" ? 2 : 1];
+      reason = boost;
+    } else {
+      requested = SPEEDS[index];
+    }
+    if (running && Math.abs(current - requested) <= 1) return ["steady", null];
+    return [reason, { service: running ? "fan.set_percentage" : "fan.turn_on", data: { percentage: requested } }];
+  }
+
+  function exceptionActive(fan, pm, target, exception, sleepSpeed) {
+    if (pm === null || !(exception > target && target > 0)) return false;
+    if (pm >= exception) return true;
+    if (pm <= exception - target / 5) return false;
+    return level(fan) > CAP[sleepSpeed];
+  }
+
+  function capPurifier(fan, sleepSpeed) {
+    if (!fan.on || sleepSpeed === "off") return stop(fan, "sleep_off");
+    const cap = SPEEDS[sleepSpeed === "medium" ? 1 : 0];
+    if (fan.pct <= cap + 1) return ["sleep_speed", null];
+    return ["sleep_cap", { service: "fan.set_percentage", data: { percentage: cap } }];
+  }
+
+  function planPurifier(fan, pm, target, sleeping, { sleepSpeed = "low", exception = 0, preclean = false, cooking = false } = {}) {
+    let boost = null;
+    if (sleeping === false) {
+      if (cooking && pm !== null) boost = "cooking";
+      else if (preclean) boost = "preclean";
+    }
+    if (!(target > 0) || (pm === null && !boost) || (pm !== null && pm < 0)) return ["missing_pm25_or_target", null];
+    let reason = "pm25_high";
+    if (sleeping) {
+      if (exceptionActive(fan, pm, target, exception, sleepSpeed)) {
+        sleeping = false;
+        reason = "pm25_exception";
+      } else if (sleepSpeed === "off") {
+        return stop(fan, "sleep_off");
+      }
+    }
+    return regulate(fan, pm, target, target / 2, target / 5, sleeping, reason, "pm25_clear", sleepSpeed, boost);
+  }
+
+  function ventilation(advice, complete, outdoor, configured, smokeLimit) {
+    if (configured) {
+      if (outdoor === null || outdoor < 0 || !(smokeLimit > 0)) return [null, [...advice, "outdoor_unknown"], "unknown"];
+      if (outdoor >= smokeLimit) return ["keep_closed", [...advice, "outdoor_smoke"], "smoke"];
+    }
+    return [advice.length ? "ventilate" : complete ? "within_limits" : null, advice, configured ? "clear" : null];
+  }
+
+  // ---------------------------------------------------------------------------
+  // The made-up floor: an open plan kitchen and living room, two bedrooms off it.
+  // ---------------------------------------------------------------------------
+  const START = 17 * 60, SPAN = 900, COOK_FOR = 40, HOLD = 60;
+  const ROOMS = [
+    { id: "kitchen", name: "Kitchen", pm: "sensor.kitchen_pm25", fan: "fan.kitchen_purifier", doors: [],
+      cooking: "input_boolean.cooking", bedtime: null, asleep: null, leak: 0.01 },
+    { id: "living", name: "Living room", pm: "sensor.living_room_pm25", fan: "fan.living_room_purifier", doors: [],
+      outdoor: ["sensor.balcony_pm25"], co2: "sensor.living_room_co2", bedtime: null, asleep: null, leak: 0.01 },
+    { id: "bedroom", name: "Bedroom", pm: "sensor.bedroom_pm25", fan: "fan.bedroom_purifier", doors: ["binary_sensor.bedroom_door"],
+      bedtime: "22:30", asleep: [22 * 60 + 40, 6 * 60 + 50], leak: 0.02 },
+    { id: "small", name: "Small bedroom", pm: null, fan: "fan.small_bedroom_purifier", doors: ["binary_sensor.small_bedroom_door"],
+      bedtime: "20:00", asleep: [20 * 60 + 10, 6 * 60 + 30], leak: 0.02 },
+  ];
+  const DEFAULTS = {
+    kitchen: { zone: "Main floor", target: 10, preclean: 0, sleep_speed: "low", exception: 0 },
+    living: { zone: "Main floor", target: 15, preclean: 0, sleep_speed: "low", exception: 0, smoke_limit: 35 },
+    bedroom: { zone: "Main floor", target: 10, preclean: 30, sleep_speed: "low", exception: 0 },
+    small: { zone: "Main floor", target: 10, preclean: 20, sleep_speed: "low", exception: 0 },
+  };
+  const RATE = [0, 0.025, 0.05, 0.09];
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const minuteOf = (text) => { const [h, m] = String(text).split(":").map(Number); return h * 60 + m; };
+  const clock = (minuteOfDay) => {
+    const m = ((minuteOfDay % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+  const step = (minute) => (minute - START + 1440) % 1440;
+  const within = (a, b, m) => (a <= b ? a <= m && m < b : m >= a || m < b);
+  const keyOf = (zone) => String(zone || "").trim().toLowerCase();
+  const ramp = (i, points) => {
+    if (i <= points[0][0]) return points[0][1];
+    for (let k = 1; k < points.length; k++) {
+      const [x0, y0] = points[k - 1], [x1, y1] = points[k];
+      if (i <= x1) return y0 + ((i - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return points[points.length - 1][1];
+  };
+  // Minutes after 17:00.
+  const SMOKE = [[0, 7], [210, 7], [300, 78], [750, 78], [900, 30]];
+  const CLEAN = [[0, 7], [900, 6]];
+  const CO2 = [[0, 640], [150, 700], [180, 1050], [330, 1180], [390, 900], [480, 720], [900, 610]];
+
+  // The room form's own checks, with its own words, in its order.
+  function validate(cfg) {
+    for (const room of ROOMS) {
+      const c = cfg[room.id], name = room.name;
+      const level = "Enter numbers for the PM2.5 target, pre-cleaning minutes, sleep exception and outdoor smoke limit.";
+      if (!Number.isInteger(c.target) || c.target < 1 || c.target > 100) return [room.id, "target", `${name}: ${level} The target takes 1 to 100.`];
+      if (!Number.isInteger(c.preclean) || c.preclean < 0 || c.preclean > 180) return [room.id, "preclean", `${name}: ${level} Pre-cleaning takes 0 to 180 minutes.`];
+      if (c.preclean > 0 && !room.bedtime) return [room.id, "preclean", `${name}: Choose a purifier and set bedtime and its end in this room, or set pre-cleaning to 0.`];
+      if (!Number.isFinite(c.exception) || c.exception < 0 || c.exception > 500) return [room.id, "exception", `${name}: ${level} The sleep exception takes 0 to 500.`];
+      if (c.exception !== 0 && !(c.exception > c.target)) return [room.id, "exception", `${name}: Set the sleep exception above the PM2.5 target, or enter 0 to keep the cap in place.`];
+      if (room.doors.length && !keyOf(c.zone)) return [room.id, "zone", `${name}: Choose or type an air quality zone before selecting interior doors.`];
+      if ("smoke_limit" in c && (!Number.isFinite(c.smoke_limit) || c.smoke_limit < 1 || c.smoke_limit > 500)) return [room.id, "smoke_limit", `${name}: ${level} The smoke limit takes 1 to 500.`];
+      if (!room.pm) {
+        const peers = ROOMS.some((p) => p !== room && p.pm && keyOf(cfg[p.id].zone) && keyOf(cfg[p.id].zone) === keyOf(c.zone));
+        if (!peers && !(c.preclean > 0 && room.bedtime)) {
+          return [room.id, "zone", `${name}: Add a PM2.5 sensor here or in another room in this air quality zone, or set up pre-cleaning before bedtime.`];
+        }
+      }
+    }
+    return null;
+  }
+
+  function doorAt(room, s, minute) {
+    if (!room.doors.length) return null;
+    const plan = s.doors[room.id];
+    if (plan === "open") return "open";
+    if (plan === "closed") return "closed";
+    return within(minuteOf(room.bedtime), 7 * 60, minute) ? "closed" : "open";
+  }
+
+  // One evening, minute by minute: the made-up air, then each room the way filtration.py runs it.
+  function simulate(s) {
+    const cfg = s.cfg;
+    const P = [5, 5, 4.2, 4.2];
+    const fans = ROOMS.map(() => ({ on: false, pct: 0 }));
+    const mem = ROOMS.map(() => ({ last: -Infinity, run: null, hold: null, inException: false }));
+    const cookAt = step(minuteOf(s.cookAt));
+    const handAt = s.hand ? step(minuteOf(s.handAt)) : -1;
+    const frames = [], log = [];
+    const previous = ROOMS.map(() => "");
+    let sent = 0, lastAdvice = null, lastOutdoor = null;
+
+    for (let i = 0; i <= SPAN; i++) {
+      const minute = (START + i) % 1440;
+      const cooking = s.cook && i >= cookAt && i < cookAt + COOK_FOR;
+      const outdoorTrue = ramp(i, s.smoke ? SMOKE : CLEAN);
+      const doors = ROOMS.map((room) => doorAt(room, s, minute));
+      if (i > 0) {
+        if (cooking) P[0] += 4;
+        const mix = (a, b, rate) => { const d = (P[a] - P[b]) * rate; P[a] -= d; P[b] += d; };
+        mix(0, 1, 0.12);
+        mix(1, 2, doors[2] === "open" ? 0.05 : 0.003);
+        mix(1, 3, doors[3] === "open" ? 0.05 : 0.003);
+        ROOMS.forEach((room, k) => {
+          P[k] += (0.7 * outdoorTrue - P[k]) * room.leak - P[k] * 0.004 - P[k] * RATE[level(fans[k])];
+          P[k] = Math.max(0.5, P[k]);
+        });
+      }
+      const marks = [];
+      const own = ROOMS.map((room, k) => (room.pm ? r1(P[k]) : null));
+      const sleeping = ROOMS.map((room) => (room.asleep ? within(room.asleep[0], room.asleep[1], minute) : false));
+
+      if (i === handAt) {
+        const fan = fans[2];
+        const was = level(fan);
+        fan.on = false; fan.pct = 0;
+        if (s.control) {
+          mem[2].run = null;
+          mem[2].hold = i + HOLD;
+          marks.push({ kind: "hand", room: "bedroom", text: `Bedroom: purifier turned off by hand${was ? "" : " (it was already off)"}. Held until ${clock(minute + HOLD)}.` });
+        } else {
+          marks.push({ kind: "hand", room: "bedroom", text: "Bedroom: purifier turned off by hand. Control is off, so Home Aware owns nothing to hold." });
+        }
+      }
+
+      // read_airspace: each source's own cooking threshold; closed doors isolate both ways.
+      const cookingOwn = ROOMS.map((room, k) => Boolean(room.cooking) && cooking && own[k] !== null && own[k] >= cfg[room.id].target);
+      const readings = ROOMS.map((room, k) => {
+        const key = keyOf(cfg[room.id].zone);
+        let pm = own[k], source = pm !== null ? room.name : null, cook = cookingOwn[k];
+        if (!key || doors[k] === "closed") return { pm, source, basis: room.doors.length ? "isolated" : "local", doors: doors[k], cooking: cook };
+        ROOMS.forEach((peer, j) => {
+          if (j === k || keyOf(cfg[peer.id].zone) !== key || !peer.pm || doors[j] === "closed") return;
+          if (pm === null || own[j] > pm) { pm = own[j]; source = peer.name; }
+          cook = cook || cookingOwn[j];
+        });
+        return { pm, source, basis: "airspace", doors: doors[k], cooking: cook };
+      });
+
+      const decisions = ROOMS.map((room, k) => {
+        const c = cfg[room.id], fan = fans[k], m = mem[k], reading = readings[k], pm = reading.pm;
+        const key = keyOf(c.zone);
+        const attrs = { pm25: pm, source: reading.source, basis: reading.basis, doors: reading.doors, airspace: key ? c.zone.trim() : null };
+        if (m.hold !== null && i >= m.hold) {
+          m.hold = null;
+          marks.push({ kind: "note", room: room.id, text: `${room.name}: the hold ends.` });
+        }
+        if (m.hold !== null) return { state: "held", reason: null, attrs: { ...attrs, regime: null, until: clock(START + m.hold) }, call: null };
+        const asleep = sleeping[k];
+        const lead = room.bedtime ? minuteOf(room.bedtime) : null;
+        const preclean = !asleep && c.preclean > 0 && lead !== null && within((lead - c.preclean + 1440) % 1440, lead, minute);
+        const cook = reading.cooking && !asleep;
+        // The lift starts only at its threshold; a run left above the cap from the evening does not count.
+        const entered = asleep && pm !== null && c.exception > c.target && pm >= c.exception;
+        const exception = entered || (asleep && m.inException && exceptionActive(fan, pm, c.target, c.exception, c.sleep_speed));
+        m.inException = exception;
+        attrs.regime = asleep ? (exception ? "sleep_exception" : "sleep") : cook ? "cooking" : preclean ? "preclean" : "awake";
+        let reason, call, dwell = 600;
+        const run = m.run && fan.on ? m.run : null;
+        if (pm === null && !preclean && run && run.started && (key || c.preclean)) {
+          [reason, call] = stop(fan, run.scheduled || !key ? "preclean_complete" : "air_source_lost");
+          dwell = 0;
+        } else if (pm === null && fan.on && !run) {
+          [reason, call] = ["missing_pm25_or_target", null];
+        } else {
+          [reason, call] = planPurifier(fan, pm, c.target, asleep, { sleepSpeed: c.sleep_speed, exception: exception ? c.exception : 0, preclean, cooking: cook });
+          if (asleep && !exception && run && call === null) [reason, call] = capPurifier(fan, c.sleep_speed);
+          // Only a confirmed run set while awake comes down at once when the room falls asleep.
+          if (call && run && run.awake && asleep && !exception && (call.service === "fan.turn_off" || reason === "sleep_cap")) dwell = 0;
+          else if (call && (key || cook || exception)
+                   && (call.service === "fan.turn_on" || (call.service === "fan.set_percentage" && call.data.percentage > (fan.on ? fan.pct : 0)))) dwell = 60;
+        }
+        if (!call) return { state: "idle", reason, attrs, call: null };
+        const verb = call.service.split(".")[1];
+        if (!s.control) return { state: "would_" + verb, reason, attrs, call };
+        if (i * 60 - m.last < dwell) return { state: "waiting", reason, attrs, call };
+        m.last = i * 60;
+        if (call.service === "fan.turn_off") { fan.on = false; fan.pct = 0; m.run = null; }
+        else {
+          fan.on = true; fan.pct = call.data.percentage;
+          const scheduled = call.service === "fan.turn_on" ? reason === "preclean" : Boolean(m.run && m.run.scheduled);
+          m.run = { started: call.service === "fan.turn_on" || Boolean(m.run && m.run.started), percentage: fan.pct, awake: !asleep, scheduled };
+        }
+        sent += 1;
+        return { state: "sent", reason, attrs, call, wrote: true };
+      });
+
+      // Ventilation advisory in the living room: one carbon dioxide sensor, one outdoor sensor.
+      const co2 = Math.round(ramp(i, CO2));
+      const outdoorRead = s.drop && within(23 * 60, 60, minute) ? null : r1(outdoorTrue);
+      const advice = co2 >= 1000 ? ["co2_high"] : [];
+      const [adviceState, reasons, status] = ventilation(advice, true, outdoorRead, true, cfg.living.smoke_limit);
+      const advisory = { state: adviceState, reasons, co2_ppm: co2, outdoor_pm25: outdoorRead, outdoor: status };
+
+      // Log what a person reading the logbook would notice.
+      if (i === cookAt && s.cook) marks.push({ kind: "note", room: "kitchen", text: "Kitchen: the cooking signal turns on." });
+      if (i === cookAt + COOK_FOR && s.cook) marks.push({ kind: "note", room: "kitchen", text: "Kitchen: the cooking signal turns off." });
+      ROOMS.forEach((room, k) => {
+        if (i > 0 && doors[k] !== frames[i - 1].doors[k]) marks.push({ kind: "note", room: room.id, text: `${room.name}: the door ${doors[k] === "open" ? "opens" : "closes"}${doors[k] === "closed" ? "; the room is isolated" : ""}.` });
+        if (i > 0 && sleeping[k] !== frames[i - 1].sleeping[k]) marks.push({ kind: "note", room: room.id, text: `${room.name}: ${sleeping[k] ? "asleep" : "awake"}.` });
+        const d = decisions[k];
+        const say = (call) => (call.service === "fan.turn_off" ? "turn_off" : `${call.service.split(".")[1]} ${call.data.percentage}%`);
+        if (d.wrote) {
+          marks.push({ kind: "sent", room: room.id, text: `${room.name}: sent ${say(d.call)}. Reason ${d.reason}, regime ${d.attrs.regime}${d.attrs.basis === "airspace" && d.attrs.source && d.attrs.source !== room.name ? `, reading from ${d.attrs.source}` : ""}.` });
+          previous[k] = "";
+        } else if (d.call && d.state.startsWith("would_")) {
+          const signature = d.state + JSON.stringify(d.call.data);
+          if (signature !== previous[k]) {
+            marks.push({ kind: "note", room: room.id, text: `${room.name}: would ${say(d.call)}. Reason ${d.reason}, regime ${d.attrs.regime}${d.attrs.basis === "airspace" && d.attrs.source && d.attrs.source !== room.name ? `, reading from ${d.attrs.source}` : ""}.` });
+            previous[k] = signature;
+          }
+        } else if (!d.call) {
+          previous[k] = "";
+        }
+      });
+      const adviceSig = `${advisory.state}|${reasons.join(",")}`;
+      if (adviceSig !== lastAdvice) {
+        marks.push({ kind: "note", room: "living", text: `Ventilation advisory: ${advisory.state ?? "unknown"}${reasons.length ? ` (${reasons.join(", ")})` : ""}.` });
+        lastAdvice = adviceSig;
+      }
+      if (status !== lastOutdoor && i > 0 && status === "smoke") marks.push({ kind: "note", room: "living", text: `Outdoor PM2.5 reaches the ${cfg.living.smoke_limit} µg/m³ smoke limit.` });
+      lastOutdoor = status;
+
+      for (const mark of marks) log.push({ i, minute, ...mark });
+      frames.push({ i, minute, truth: P.map(r1), own, readings, decisions, doors, sleeping, cooking, outdoor: outdoorRead,
+                    outdoorTrue: r1(outdoorTrue), advisory, levels: fans.map(level), pcts: fans.map((f) => (f.on ? f.pct : 0)), sent });
+    }
+    return { frames, log };
+  }
+
+  window.AirPreview = { planPurifier, capPurifier, exceptionActive, ventilation, validate, simulate, ROOMS, DEFAULTS };
+
+  // ---------------------------------------------------------------------------
+  // The bench: plan, form, chart and readouts.
+  // ---------------------------------------------------------------------------
+  const bench = document.querySelector("[data-air-bench]");
+  if (!bench) return;
+  const $ = (selector) => bench.querySelector(selector);
+  const INK = "#222524", FILM = "#ecede8", DEEP = "#e1e3dc", HAIR = "#b4b9b3", AMBER = "#ff9227", PALE = "#ffdabb", RED = "#a3241a", SOFT = "#4a504d";
+  const DASH = ["", "8 4", "2 3", "1 0"];
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const el = (name, attrs = {}, text) => {
+    const node = document.createElementNS(SVGNS, name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  const state = {
+    cfg: JSON.parse(JSON.stringify(DEFAULTS)),
+    selected: "bedroom",
+    doors: { bedroom: "bedtime", small: "bedtime" },
+  };
+  const read = () => ({
+    cfg: state.cfg,
+    doors: { ...state.doors },
+    cook: document.getElementById("ap-cook").checked,
+    cookAt: document.getElementById("ap-cook-at").value || "18:00",
+    smoke: document.getElementById("ap-smoke").checked,
+    drop: document.getElementById("ap-drop").checked,
+    hand: document.getElementById("ap-hand").checked,
+    handAt: document.getElementById("ap-hand-at").value || "23:30",
+    control: $("[data-control]").checked,
+  });
+
+  let settings = read(), run = null, cursor = 0, playing = null, refused = null;
+  const scrub = $("[data-scrub]");
+  const chartBox = $("[data-chart]");
+  const planBox = $("[data-plan]");
+
+  // ----- The room form ------------------------------------------------------
+  const FIELDS = [
+    { section: "Humidity and air quality", rows: [
+      { label: "PM2.5 sensors", show: (room) => room.pm || "none" },
+      { label: "Particle purifier", show: (room) => room.fan },
+      { key: "target", label: "PM2.5 target (µg/m³)", type: "number", min: 1, max: 100, step: 1 },
+      { key: "preclean", label: "Pre-clean before bedtime (minutes, 0 for off)", type: "number", min: 0, max: 180, step: 1 },
+      { key: "sleep_speed", label: "Maximum purifier speed during sleep", type: "select", options: [["off", "Off"], ["low", "Low"], ["medium", "Medium"]] },
+      { key: "exception", label: "Lift sleep cap at PM2.5 (µg/m³, 0 for never)", type: "number", min: 0, max: 500, step: 1 },
+      { label: "Carbon dioxide sensors", show: (room) => room.co2 || "none" },
+    ] },
+    { section: "Air quality zone and outdoor air", rows: [
+      { key: "zone", label: "Air quality zone", type: "text" },
+      { label: "Interior doors (any open)", show: (room) => room.doors.join(", ") || "none" },
+      { label: "Cooking signal", show: (room) => room.cooking || "none" },
+      { label: "Outdoor PM2.5 sensors", show: (room) => (room.outdoor || []).join(", ") || "none" },
+      { key: "smoke_limit", label: "Outdoor smoke limit (µg/m³)", type: "number", min: 1, max: 500, step: 1, only: "living" },
+    ] },
+    { section: "Bedtime and sleep", rows: [
+      { label: "Bedtime", show: (room) => room.bedtime || "none" },
+    ] },
+  ];
+
+  function drawForm() {
+    const box = $("[data-form]");
+    const room = ROOMS.find((r) => r.id === state.selected);
+    const c = state.cfg[room.id];
+    box.replaceChildren();
+    const h = document.createElement("h3");
+    h.textContent = `${room.name}: room inputs and targets`;
+    const note = document.createElement("p");
+    note.className = "small";
+    note.textContent = "The air fields of this room's Configure form, as the preview holds them. Entities are fixed; numbers, the speed and the zone name can be changed.";
+    const pick = document.createElement("p");
+    pick.className = "pick-room";
+    const label = document.createElement("label");
+    label.htmlFor = "ap-room";
+    label.textContent = "Room";
+    const select = document.createElement("select");
+    select.id = "ap-room";
+    for (const r of ROOMS) select.append(new Option(r.name, r.id, false, r.id === room.id));
+    select.addEventListener("change", () => select2(select.value));
+    pick.append(label, select);
+    box.append(h, note, pick);
+    for (const group of FIELDS) {
+      const section = document.createElement("div");
+      section.className = "section";
+      const title = document.createElement("h4");
+      title.textContent = group.section;
+      const rows = document.createElement("div");
+      rows.className = "rows";
+      for (const f of group.rows) {
+        if (f.only && f.only !== room.id) continue;
+        const id = `ap-f-${f.key || f.label.replace(/\W+/g, "-").toLowerCase()}`;
+        const name = document.createElement(f.key ? "label" : "span");
+        name.className = "name";
+        name.textContent = f.label;
+        let value;
+        if (!f.key) {
+          value = document.createElement("span");
+          const text = f.show(room);
+          value.className = "ent" + (text === "none" ? " none" : "");
+          value.textContent = text;
+        } else {
+          name.htmlFor = id;
+          if (f.type === "select") {
+            value = document.createElement("select");
+            for (const [v, t] of f.options) value.append(new Option(t, v, false, c[f.key] === v));
+          } else {
+            value = document.createElement("input");
+            value.type = f.type;
+            if (f.type === "number") Object.assign(value, { min: f.min, max: f.max, step: f.step });
+            value.value = c[f.key];
+          }
+          value.id = id;
+          if (refused && refused[0] === room.id && refused[1] === f.key) value.setAttribute("aria-invalid", "true");
+          value.addEventListener("change", () => {
+            c[f.key] = f.type === "number" ? (value.value === "" ? NaN : Number(value.value)) : value.value;
+            refresh();
+          });
+        }
+        rows.append(name, value);
+      }
+      section.append(title, rows);
+      box.append(section);
+    }
+    const group = document.createElement("p");
+    group.className = "group";
+    const key = keyOf(c.zone);
+    group.textContent = key
+      ? `Rooms in this zone: ${ROOMS.filter((r) => keyOf(state.cfg[r.id].zone) === key).map((r) => r.name).join(", ")}.`
+      : "No zone: this room reads only its own sensors.";
+    box.append(group);
+  }
+  const select2 = (id) => {
+    state.selected = id;
+    drawForm();
+    drawPlan();
+    show(cursor);
+  };
+
+  // ----- The plan -----------------------------------------------------------
+  // Two drawings of the same floor: wide beside the form, tall on a phone.
+  const LAYOUTS = {
+    wide: {
+      w: 620, h: 400,
+      rooms: {
+        kitchen: { d: "M80 30H300V170H80Z", label: [96, 58], fan: [262, 112] },
+        living: { d: "M300 30H400V380H80V170H300Z", label: [96, 204], fan: [300, 300] },
+        bedroom: { d: "M400 30H600V205H400Z", label: [416, 58], fan: [556, 140] },
+        small: { d: "M400 205H600V380H400Z", label: [416, 232], fan: [556, 316] },
+      },
+      walls: "M80 30H600V380H80Z",
+      inner: "M400 30V110 M400 150V240 M400 280V380 M400 205H600",
+      open: "M80 170H300V30", openText: [150, 163],
+      window: [[80, 250], [80, 330]],
+      outdoor: { box: [6, 254, 66, 72], lines: [[39, 274, "note"], [39, 298, "pm"], [39, 316, "unit"]], anchor: "middle" },
+      hob: [214, 36],
+      doors: {
+        bedroom: { hinge: [400, 110], shut: [400, 150], swing: [440, 110], sweep: 1, hit: [384, 104, 64, 52], text: [388, 136, "end"] },
+        small: { hinge: [400, 240], shut: [400, 280], swing: [440, 240], sweep: 1, hit: [384, 234, 64, 52], text: [388, 266, "end"] },
+      },
+    },
+    tall: {
+      w: 360, h: 600,
+      rooms: {
+        kitchen: { d: "M10 50H350V170H10Z", label: [24, 76], fan: [318, 120] },
+        living: { d: "M10 170H350V340H10Z", label: [24, 198], fan: [318, 268] },
+        bedroom: { d: "M10 340H180V590H10Z", label: [24, 402], fan: [150, 538] },
+        small: { d: "M180 340H350V590H180Z", label: [194, 402], fan: [320, 538] },
+      },
+      walls: "M10 50H350V590H10Z",
+      inner: "M10 340H60 M100 340H230 M270 340H350 M180 340V590",
+      open: "M10 170H350", openText: [180, 164],
+      window: [[350, 220], [350, 300]],
+      outdoor: { box: [196, 6, 154, 38], lines: [[206, 30, "note", "start"], [300, 30, "pm", "end"], [344, 30, "unit", "end"]], anchor: "start" },
+      hob: [204, 62],
+      doors: {
+        bedroom: { hinge: [60, 340], shut: [100, 340], swing: [60, 380], sweep: 0, hit: [52, 324, 56, 64], text: [104, 336, "start"] },
+        small: { hinge: [230, 340], shut: [270, 340], swing: [230, 380], sweep: 0, hit: [222, 324, 56, 64], text: [274, 336, "start"] },
+      },
+    },
+  };
+  let layout = LAYOUTS.wide;
+
+  function drawPlan() {
+    planBox.replaceChildren();
+    layout = planBox.getBoundingClientRect().width < 520 ? LAYOUTS.tall : LAYOUTS.wide;
+    const L = layout;
+    const svg = el("svg", { viewBox: `0 0 ${L.w} ${L.h}`, width: L.w, height: L.h, role: "group", "aria-label": "Plan of the made-up floor. The readouts below say the same in words." });
+    const defs = el("defs");
+    const hatch = el("pattern", { id: "ap-hatch", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+    hatch.append(el("path", { d: "M0 0V7", stroke: "#9aa09b", "stroke-width": 1.3 }));
+    defs.append(hatch);
+    svg.append(defs, el("rect", { x: 0, y: 0, width: L.w, height: L.h, fill: FILM }));
+    const layer = { fills: el("g"), walls: el("g"), marks: el("g"), hits: el("g") };
+    svg.append(layer.fills, layer.walls, layer.marks, layer.hits);
+    for (const room of ROOMS) {
+      const g = el("g", { class: "room", "data-room": room.id, tabindex: 0, role: "button" });
+      g.append(el("path", { d: L.rooms[room.id].d, fill: FILM, "data-fill": room.id }));
+      g.append(el("path", { d: L.rooms[room.id].d, fill: "none", stroke: "transparent", "stroke-width": 0, class: "edge" }));
+      g.addEventListener("click", () => select2(room.id));
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select2(room.id); } });
+      layer.fills.append(g);
+    }
+    // Walls: heavy outside, open plan dashed between kitchen and living room, a balcony window.
+    const W = { stroke: INK, "stroke-width": 5, fill: "none", "stroke-linecap": "square" };
+    const [[wx1, wy1], [wx2, wy2]] = L.window;
+    layer.walls.append(
+      el("path", { d: L.walls, ...W }),
+      el("path", { d: L.inner, ...W, "stroke-width": 3.5 }),
+      el("path", { d: L.open, stroke: INK, "stroke-width": 1.4, "stroke-dasharray": "6 5", fill: "none" }),
+      el("path", { d: `M${wx1} ${wy1}L${wx2} ${wy2}`, stroke: FILM, "stroke-width": 3, fill: "none" }),
+      el("path", { d: `M${wx1 - 2} ${wy1}V${wy2} M${wx1 + 3} ${wy1}V${wy2}`, stroke: INK, "stroke-width": 1.2, fill: "none" }),
+      el("text", { x: L.openText[0], y: L.openText[1], "text-anchor": "middle", class: "note" }, "open plan, no door"),
+    );
+    // The outdoor sensor.
+    const [bx, by, bw, bh] = L.outdoor.box;
+    layer.marks.append(el("rect", { x: bx, y: by, width: bw, height: bh, fill: DEEP, stroke: INK, "stroke-width": 1 }));
+    const [l1, l2, l3] = L.outdoor.lines;
+    layer.marks.append(el("text", { x: l1[0], y: l1[1], "text-anchor": l1[3] || "middle", class: "note" }, "outdoors"));
+    layer.marks.append(el("text", { x: l2[0], y: l2[1], "text-anchor": l2[3] || "middle", class: "pm", "data-outdoor": "" }, ""));
+    layer.marks.append(el("text", { x: l3[0], y: l3[1], "text-anchor": l3[3] || "middle", class: "unit", "data-outdoor-state": "" }, ""));
+    // Hob.
+    const [hx, hy] = L.hob;
+    const hob = el("g", { "data-hob": "" });
+    hob.append(el("rect", { x: hx - 12, y: hy - 1, width: 50, height: 44, fill: "none", stroke: INK, "stroke-width": 1 }));
+    for (const [x, y] of [[hx, hy + 10], [hx + 26, hy + 10], [hx, hy + 32], [hx + 26, hy + 32]]) hob.append(el("circle", { cx: x, cy: y, r: 8, fill: "none", stroke: INK, "stroke-width": 1.4 }));
+    layer.marks.append(hob);
+    for (const room of ROOMS) {
+      const [lx, ly] = L.rooms[room.id].label;
+      const g = el("g", { "data-label": room.id, "pointer-events": "none" });
+      g.append(el("text", { x: lx, y: ly, class: "name" }, room.name));
+      g.append(el("text", { x: lx, y: ly + 21, class: "pm", "data-pm": "" }));
+      g.append(el("text", { x: lx, y: ly + 39, class: "note", "data-basis": "" }));
+      g.append(el("text", { x: lx, y: ly + 56, class: "note", "data-regime": "" }));
+      g.append(el("path", { d: "", fill: INK, "data-top": "" }));
+      layer.marks.append(g);
+      const [fx, fy] = L.rooms[room.id].fan;
+      const unit = el("g", { "data-fan": room.id, "pointer-events": "none" });
+      unit.append(el("rect", { x: fx - 15, y: fy - 26, width: 30, height: 52, rx: 3, fill: FILM, stroke: INK, "stroke-width": 2, "data-body": "" }));
+      for (let k = 0; k < 3; k++) unit.append(el("rect", { x: fx - 9, y: fy + 12 - k * 13, width: 18, height: 9, fill: FILM, stroke: INK, "stroke-width": 1, "data-bar": k }));
+      unit.append(el("text", { x: fx, y: fy + 43, "text-anchor": "middle", class: "note", "data-speed": "" }));
+      layer.marks.append(unit);
+    }
+    // Doors: the leaf, its swing, and a large target to press.
+    for (const id of Object.keys(L.doors)) {
+      const D = L.doors[id];
+      const room = ROOMS.find((r) => r.id === id);
+      const g = el("g", { class: "door", "data-door-mark": id, tabindex: 0, role: "button" });
+      const [hx0, hy0, hw, hh] = D.hit;
+      g.append(el("rect", { x: hx0, y: hy0, width: hw, height: hh, fill: "transparent", stroke: "none", class: "hit" }));
+      g.append(el("path", { d: "", stroke: INK, "stroke-width": 1, "stroke-dasharray": "3 3", fill: "none", "data-swing": "" }));
+      g.append(el("path", { d: "", stroke: INK, "stroke-width": 4, fill: "none", "data-leaf": "" }));
+      g.append(el("text", { x: D.text[0], y: D.text[1], "text-anchor": D.text[2], class: "note", "data-door-text": "" }));
+      const cycle = () => {
+        const order = ["bedtime", "closed", "open"];
+        state.doors[id] = order[(order.indexOf(state.doors[id]) + 1) % order.length];
+        document.getElementById(`ap-door-${id}`).value = state.doors[id];
+        refresh();
+        planBox.querySelector(`[data-door-mark="${id}"]`)?.focus();
+      };
+      g.addEventListener("click", cycle);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cycle(); } });
+      g.dataset.name = room.name;
+      layer.hits.append(g);
+    }
+    planBox.append(svg);
+  }
+
+  function paintPlan(f) {
+    const svg = planBox.querySelector("svg");
+    if (!svg) return;
+    const s = settings, L = layout;
+    ROOMS.forEach((room, k) => {
+      const d = f.decisions[k], reading = f.readings[k];
+      const key = keyOf(s.cfg[room.id].zone);
+      const fill = svg.querySelector(`[data-fill="${room.id}"]`);
+      fill.setAttribute("fill", !key ? FILM : reading.basis === "isolated" ? "url(#ap-hatch)" : PALE);
+      const group = svg.querySelector(`[data-room="${room.id}"]`);
+      group.querySelector(".edge").setAttribute("stroke", room.id === state.selected ? AMBER : "transparent");
+      group.querySelector(".edge").setAttribute("stroke-width", room.id === state.selected ? 6 : 0);
+      group.setAttribute("aria-label", `${room.name}${room.id === state.selected ? ", shown in the form" : ""}. ${reading.pm === null ? "No reading" : `Uses ${reading.pm} µg/m³`}.`);
+      group.setAttribute("aria-pressed", String(room.id === state.selected));
+      const label = svg.querySelector(`[data-label="${room.id}"]`);
+      const pm = label.querySelector("[data-pm]");
+      pm.textContent = f.own[k] === null ? "no sensor" : `${f.own[k]} µg/m³`;
+      label.querySelector("[data-basis]").textContent = reading.pm === null ? "nothing to read"
+        : reading.basis === "airspace" && reading.source !== room.name ? `uses ${reading.pm}, ${reading.source}` : `uses ${reading.pm}, ${reading.basis}`;
+      const regime = d.attrs.regime ? d.attrs.regime.replace("_", " ") : "held";
+      label.querySelector("[data-regime]").textContent = f.sleeping[k] ? `asleep, ${regime}` : regime;
+      // Mark the highest reading that a connected room takes.
+      const [lx, ly] = L.rooms[room.id].label;
+      const top = f.own[k] !== null && reading.basis === "airspace" && f.readings.some((r, j) => j !== k && r.basis === "airspace" && r.source === room.name);
+      const end = lx + pm.getComputedTextLength() + 8;
+      label.querySelector("[data-top]").setAttribute("d", top ? `M${end} ${ly + 21}l6 -11l6 11Z` : "");
+      const unit = svg.querySelector(`[data-fan="${room.id}"]`);
+      const lv = f.levels[k];
+      unit.querySelector("[data-body]").setAttribute("fill", lv ? DEEP : FILM);
+      unit.querySelectorAll("[data-bar]").forEach((bar) => bar.setAttribute("fill", Number(bar.dataset.bar) < lv ? (f.sleeping[k] ? INK : AMBER) : FILM));
+      const proposal = d.call && d.state !== "sent" ? (d.call.service === "fan.turn_off" ? "off" : `${d.call.data.percentage}%`) : null;
+      const speed = unit.querySelector("[data-speed]");
+      speed.textContent = d.state === "held" ? "held" : proposal ? `${NAMES[lv]} → ${proposal}` : NAMES[lv];
+      speed.setAttribute("class", d.state === "held" ? "note red" : "note");
+    });
+    for (const id of Object.keys(L.doors)) {
+      const k = ROOMS.findIndex((r) => r.id === id);
+      const D = L.doors[id];
+      const open = f.doors[k] === "open";
+      const g = svg.querySelector(`[data-door-mark="${id}"]`);
+      const leaf = g.querySelector("[data-leaf]");
+      leaf.setAttribute("d", `M${D.hinge[0]} ${D.hinge[1]}L${(open ? D.swing : D.shut).join(" ")}`);
+      leaf.setAttribute("stroke", open ? INK : RED);
+      g.querySelector("[data-swing]").setAttribute("d", open ? `M${D.swing.join(" ")}A40 40 0 0 ${D.sweep} ${D.shut.join(" ")}` : "");
+      const plan = { bedtime: "closes at bedtime", closed: "kept closed", open: "kept open" }[settings.doors[id]];
+      g.querySelector("[data-door-text]").textContent = open ? "open" : "closed";
+      g.setAttribute("aria-label", `${g.dataset.name} door: ${open ? "open" : "closed"} now, ${plan}. Press to change.`);
+    }
+    svg.querySelector("[data-outdoor]").textContent = f.outdoor === null ? "none" : String(f.outdoor);
+    svg.querySelector("[data-outdoor-state]").textContent = f.outdoor === null ? "unavailable" : f.advisory.outdoor;
+    svg.querySelector("[data-outdoor-state]").setAttribute("class", f.advisory.outdoor === "smoke" ? "unit red" : "unit");
+    svg.querySelectorAll("[data-hob] circle").forEach((c) => c.setAttribute("fill", f.cooking ? AMBER : "none"));
+  }
+
+  // ----- Chart ----------------------------------------------------------------
+  function drawChart() {
+    chartBox.replaceChildren();
+    if (!run) return;
+    const width = Math.max(300, Math.round(chartBox.getBoundingClientRect().width));
+    const narrow = width < 560;
+    const top = 12, left = narrow ? 30 : 38, right = 10, plotH = narrow ? 190 : 230, strip = 18, gap = 6, bottom = 22;
+    const stripsTop = top + plotH + 14;
+    const height = stripsTop + ROOMS.length * (strip + gap) + bottom;
+    const values = run.frames.flatMap((f) => [...f.own.filter((v) => v !== null), f.outdoorTrue]);
+    const hi = Math.max(20, Math.ceil((Math.max(...values) + 3) / 10) * 10);
+    const x = (i) => left + (i / SPAN) * (width - left - right);
+    const y = (v) => top + ((hi - v) / hi) * plotH;
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
+                            "aria-label": "Chart of PM2.5 in each room and outdoors, with each purifier's speed. The evening log describes the same events." });
+    const defs = el("defs");
+    const hatch = el("pattern", { id: "ap-chart-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+    hatch.append(el("path", { d: "M0 0V6", stroke: "#6e736f", "stroke-width": 1.2 }));
+    defs.append(hatch);
+    svg.append(defs, el("rect", { x: 0, y: 0, width, height, fill: FILM }));
+    const spans = (test) => {
+      const out = [];
+      let from = null;
+      run.frames.forEach((f, i) => {
+        if (test(f, i) && from === null) from = i;
+        if ((!test(f, i) || i === SPAN) && from !== null) { out.push([from, test(f, i) ? i : i - 1]); from = null; }
+      });
+      return out;
+    };
+    for (const [a, b] of spans((f) => f.cooking)) svg.append(el("rect", { x: x(a), y: top, width: Math.max(1, x(b) - x(a)), height: plotH, fill: PALE }));
+    for (let v = 0; v <= hi; v += 5) {
+      svg.append(el("line", { x1: left, x2: width - right, y1: y(v), y2: y(v), stroke: HAIR, "stroke-width": v % 10 ? 0.5 : 1 }));
+      if (v % (hi > 60 ? 20 : 10) === 0) svg.append(el("text", { x: left - 5, y: y(v) + 4, "text-anchor": "end", class: "axis" }, String(v)));
+    }
+    for (let h = 0; h <= 15; h++) {
+      const i = h * 60;
+      svg.append(el("line", { x1: x(i), x2: x(i), y1: top, y2: top + plotH, stroke: HAIR, "stroke-width": 0.5 }));
+      if (h % (narrow ? 5 : 3) === 0) {
+        const anchor = h === 0 ? "start" : h === 15 ? "end" : "middle";
+        svg.append(el("text", { x: x(i), y: height - 6, "text-anchor": anchor, class: "axis" }, clock(START + i)));
+      }
+    }
+    const smoke = settings.cfg.living.smoke_limit;
+    if (smoke <= hi) {
+      svg.append(el("line", { x1: left, x2: width - right, y1: y(smoke), y2: y(smoke), stroke: RED, "stroke-width": 1, "stroke-dasharray": "5 4" }));
+      svg.append(el("text", { x: width - right - 4, y: y(smoke) - 4, "text-anchor": "end", class: "axis hand" }, `smoke limit ${smoke}`));
+    }
+    // Outdoors, then each room with a sensor.
+    const line = (pick, attrs) => {
+      let d = "", pen = false;
+      run.frames.forEach((f, i) => {
+        const v = pick(f);
+        if (v === null) { pen = false; return; }
+        d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+        pen = true;
+      });
+      svg.append(el("path", { d, fill: "none", "stroke-linejoin": "round", ...attrs }));
+    };
+    line((f) => f.outdoor, { stroke: "#8d928e", "stroke-width": 1.2 });
+    ROOMS.forEach((room, k) => {
+      if (!room.pm) return;
+      line((f) => f.own[k], { stroke: INK, "stroke-width": room.id === state.selected ? 3 : 1.6, "stroke-dasharray": DASH[k] });
+    });
+    // Purifier strips.
+    ROOMS.forEach((room, k) => {
+      const sy = stripsTop + k * (strip + gap);
+      for (const [a, b] of spans((f) => f.sleeping[k])) svg.append(el("rect", { x: x(a), y: sy, width: Math.max(1, x(b) - x(a)), height: strip, fill: DEEP }));
+      svg.append(el("rect", { x: left, y: sy, width: width - left - right, height: strip, fill: "none", stroke: INK, "stroke-width": room.id === state.selected ? 2 : 1 }));
+      let seg = null;
+      const flush = (end) => {
+        if (!seg || !seg.lv) { seg = null; return; }
+        const h = (seg.lv / 3) * (strip - 2);
+        svg.append(el("rect", { x: x(seg.start), y: sy + strip - 1 - h, width: Math.max(1, x(end) - x(seg.start)), height: h, fill: INK }));
+        seg = null;
+      };
+      run.frames.forEach((f, i) => { if (!seg || seg.lv !== f.levels[k]) { flush(i); seg = { lv: f.levels[k], start: i }; } });
+      flush(SPAN);
+      for (const [a, b] of spans((f) => f.decisions[k].state === "held")) {
+        svg.append(el("rect", { x: x(a), y: sy - 2, width: Math.max(2, x(b) - x(a)), height: strip + 4, fill: "none", stroke: RED, "stroke-width": 2 }));
+      }
+      run.frames.forEach((f, i) => {
+        const d = f.decisions[k], prev = run.frames[i - 1];
+        const fresh = d.call && d.state.startsWith("would_") && !(prev && prev.decisions[k].state === d.state && JSON.stringify(prev.decisions[k].call.data) === JSON.stringify(d.call.data));
+        if (!d.wrote && !fresh) return;
+        const cx = x(i);
+        svg.append(el("path", { d: `M${cx - 4} ${sy - 7}L${cx + 4} ${sy - 7}L${cx} ${sy - 1}Z`, fill: d.wrote ? INK : FILM, stroke: INK, "stroke-width": 1 }));
+      });
+      svg.append(el("text", { x: left - 5, y: sy + strip - 4, "text-anchor": "end", class: "axis" }, String(k + 1)));
+    });
+    svg.append(el("line", { x1: 0, x2: 0, y1: top - 4, y2: height - bottom + 2, stroke: INK, "stroke-width": 2, "data-cursor": "" }));
+    chartBox.append(svg);
+    chartBox.geometry = { x, width, left, right };
+  }
+
+  function drawLegend() {
+    const table = $("[data-legend]");
+    table.replaceChildren();
+    const head = table.createTHead().insertRow();
+    for (const label of ["Line, strip", "Room", "Target", "Reads", "Purifier"]) {
+      const th = document.createElement("th");
+      th.scope = "col"; th.textContent = label; head.append(th);
+    }
+    const body = table.createTBody();
+    ROOMS.forEach((room, k) => {
+      const row = body.insertRow();
+      const swatch = row.insertCell();
+      if (room.pm) {
+        const svg = el("svg", { viewBox: "0 0 36 10", width: 36, height: 10, "aria-hidden": "true" });
+        svg.append(el("line", { x1: 0, x2: 36, y1: 5, y2: 5, stroke: INK, "stroke-width": room.id === state.selected ? 3 : 1.6, "stroke-dasharray": DASH[k] }));
+        swatch.append(svg, document.createTextNode(` ${k + 1}`));
+      } else swatch.textContent = `none, ${k + 1}`;
+      const name = document.createElement("th");
+      name.scope = "row"; name.textContent = room.name; row.append(name);
+      row.insertCell().textContent = `${settings.cfg[room.id].target}`;
+      row.insertCell().dataset.reads = k;
+      row.insertCell().dataset.speed = k;
+    });
+    const row = body.insertRow();
+    const swatch = row.insertCell();
+    const svg = el("svg", { viewBox: "0 0 36 10", width: 36, height: 10, "aria-hidden": "true" });
+    svg.append(el("line", { x1: 0, x2: 36, y1: 5, y2: 5, stroke: "#8d928e", "stroke-width": 1.2 }));
+    swatch.append(svg);
+    const name = document.createElement("th");
+    name.scope = "row"; name.textContent = "Outdoors"; row.append(name);
+    row.insertCell().textContent = `limit ${settings.cfg.living.smoke_limit}`;
+    row.insertCell().dataset.reads = "outdoor";
+    row.insertCell();
+  }
+
+  function drawLog() {
+    const list = $("[data-log]");
+    list.replaceChildren(...run.log.map((entry) => {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "time";
+      button.textContent = clock(entry.minute);
+      button.addEventListener("click", () => show(entry.i));
+      li.append(button, document.createTextNode(" " + entry.text));
+      li.className = entry.kind;
+      li.dataset.i = entry.i;
+      return li;
+    }));
+  }
+
+  const show_ = (v) => (v === null || v === undefined ? "null" : String(v));
+  const yamlDecision = (room, d) => {
+    if (d.state === "held") return [`state: held`, `control_enabled: ${settings.control}`, `source: ${room.fan}`, `until: ${d.attrs.until}`].join("\n");
+    const lines = [`state: ${d.state}`, `control_enabled: ${settings.control}`, `reason: ${d.reason}`];
+    if (d.call) {
+      lines.push(`service: ${d.call.service}`, `targets: [${room.fan}]`);
+      if (d.call.data.percentage !== undefined) lines.push(`parameters: {percentage: ${d.call.data.percentage}}`);
+    }
+    for (const key of ["pm25", "source", "basis", "doors", "airspace", "regime"]) lines.push(`${key}: ${show_(d.attrs[key])}`);
+    if (d.attrs.until) lines.push(`until: ${d.attrs.until}`);
+    return lines.join("\n");
+  };
+
+  function show(i) {
+    if (!run) return;
+    cursor = Math.max(0, Math.min(SPAN, i));
+    scrub.value = cursor;
+    const f = run.frames[cursor];
+    const time = clock(f.minute);
+    $("[data-clock]").textContent = time;
+    scrub.setAttribute("aria-valuetext", time);
+    $("[data-tally]").textContent = `Calls sent: ${f.sent}`;
+    const k = ROOMS.findIndex((r) => r.id === state.selected);
+    const room = ROOMS[k];
+    $("[data-dec-title]").textContent = `${room.name} purifier decision`;
+    $("[data-decision]").textContent = yamlDecision(room, f.decisions[k]);
+    const r = f.readings[k];
+    const key = keyOf(settings.cfg[room.id].zone);
+    $("[data-space]").textContent = key
+      ? [`state: ${show_(r.pm)}`, `basis: ${r.basis}`, `source: ${show_(r.source)}`, `doors: ${show_(r.doors)}`,
+         `airspace: ${settings.cfg[room.id].zone.trim()}`, `cooking: ${r.cooking}`].join("\n")
+      : "Only rooms in a named zone have this sensor.";
+    const a = f.advisory;
+    $("[data-advisory]").textContent = [`state: ${a.state ?? "unknown"}`, `reasons: [${a.reasons.join(", ")}]`, `co2_ppm: ${a.co2_ppm}`,
+                                        `voc_ppb: null`, `outdoor_pm25: ${show_(a.outdoor_pm25)}`, `outdoor: ${a.outdoor}`].join("\n");
+    bench.querySelectorAll("[data-reads]").forEach((cell) => {
+      const id = cell.dataset.reads;
+      cell.textContent = id === "outdoor" ? (f.outdoor === null ? "unavailable" : `${f.outdoor}`) : f.own[id] === null ? "none" : `${f.own[id]}`;
+    });
+    bench.querySelectorAll("[data-speed]").forEach((cell) => {
+      if (cell.tagName === "text") return;
+      const j = Number(cell.dataset.speed);
+      cell.textContent = f.decisions[j].state === "held" ? "held" : NAMES[f.levels[j]];
+    });
+    bench.querySelectorAll("[data-log] li").forEach((li) => {
+      const at = Number(li.dataset.i);
+      li.classList.toggle("future", at > cursor);
+      li.classList.toggle("now", at <= cursor && (at === cursor || !run.log.some((e) => e.i > at && e.i <= cursor)));
+    });
+    paintPlan(f);
+    const line = chartBox.querySelector("[data-cursor]");
+    if (line && chartBox.geometry) {
+      const px = chartBox.geometry.x(cursor);
+      line.setAttribute("x1", px); line.setAttribute("x2", px);
+    }
+  }
+
+  function refresh() {
+    settings = read();
+    const problem = validate(settings.cfg);
+    const error = $("[data-error]");
+    refused = problem;
+    drawForm();
+    if (problem) {
+      error.textContent = `The form would refuse this: ${problem[2]}`;
+      error.hidden = false;
+      bench.classList.add("refused");
+      return;
+    }
+    error.hidden = true;
+    bench.classList.remove("refused");
+    run = simulate(settings);
+    drawPlan();
+    drawChart();
+    drawLegend();
+    drawLog();
+    show(cursor);
+  }
+
+  const stopPlay = () => {
+    if (playing) cancelAnimationFrame(playing);
+    playing = null;
+    $("[data-play]").textContent = "Play";
+  };
+  $("[data-play]").addEventListener("click", () => {
+    if (playing) { stopPlay(); return; }
+    if (!run) return;
+    if (cursor >= SPAN) show(0);
+    $("[data-play]").textContent = "Pause";
+    let last = performance.now();
+    const tick = (now) => {
+      const advance = Math.max(1, Math.round((now - last) / 25));
+      last = now;
+      show(cursor + advance);
+      if (cursor >= SPAN) { stopPlay(); return; }
+      playing = requestAnimationFrame(tick);
+    };
+    playing = requestAnimationFrame(tick);
+  });
+  scrub.addEventListener("input", () => { stopPlay(); show(Number(scrub.value)); });
+  chartBox.addEventListener("click", (event) => {
+    if (!chartBox.geometry) return;
+    const box = chartBox.getBoundingClientRect();
+    const { width, left, right } = chartBox.geometry;
+    const scale = width / box.width;
+    show(Math.round((((event.clientX - box.left) * scale - left) / (width - left - right)) * SPAN));
+  });
+  bench.querySelectorAll("[data-door]").forEach((select) => select.addEventListener("change", () => { state.doors[select.dataset.door] = select.value; refresh(); }));
+  bench.querySelectorAll(".air-night input, [data-control]").forEach((input) => input.addEventListener("change", refresh));
+  let width = chartBox.getBoundingClientRect().width;
+  new ResizeObserver(() => {
+    const next = chartBox.getBoundingClientRect().width;
+    if (Math.abs(next - width) > 4) { width = next; drawChart(); show(cursor); }
+    const want = planBox.getBoundingClientRect().width < 520 ? LAYOUTS.tall : LAYOUTS.wide;
+    if (run && want !== layout) { drawPlan(); show(cursor); }
+  }).observe(chartBox);
+  refresh();
+})();
+
+// Air suggestions: one vote per date, three dates in fourteen, one direction.
+(() => {
+  "use strict";
+  const box = document.querySelector("[data-votes]");
+  if (!box) return;
+  const SPEEDS = ["off", "low", "medium"];
+  const median = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const pyRound = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1; };
+  // Readings on each evening, made up: the living room's low run in µg/m³.
+  const UP = [16.1, 15.8, 16.4, 17.0, 15.6, 16.2, 16.8, 15.9, 16.5, 17.2, 16.0, 15.7, 16.3, 16.9];
+  const OFF = [13.1, 12.6, 13.4, 12.9, 13.7, 12.4, 13.2, 13.0, 12.8, 13.5, 12.7, 13.3, 12.5, 13.6];
+  const votes = { bedroom: Array(14).fill(null), living: Array(14).fill(null) };
+  votes.bedroom[3] = votes.bedroom[8] = "down";
+  votes.living[2] = votes.living[6] = votes.living[11] = "down";
+  const today = new Date(2026, 11, 18);
+  const dates = Array.from({ length: 14 }, (_, k) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 13 + k));
+  const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  function suggestions() {
+    const out = [];
+    // Living room: target from the requested band. Up to medium asks for reading / 1.75; off asks for reading / 0.8.
+    const living = votes.living.map((v, k) => (v === "down" ? pyRound(UP[k] / 1.75) : v === "up" ? Math.ceil(OFF[k] / 0.8) : null)).filter((v) => v !== null);
+    if (living.length >= 3 && !(Math.min(...living) <= 15 && 15 <= Math.max(...living))) {
+      const target = pyRound(median(living));
+      if (Math.abs(target - 15) >= 2) out.push({ setting: "pm_target", current: 15, target, unit: "µg/m³", observations: living.length });
+    }
+    // Bedroom: turned down from medium to low asks for Low.
+    const bedroom = votes.bedroom.filter((v) => v === "down").map(() => 1);
+    if (bedroom.length >= 3 && !(Math.min(...bedroom) <= 2 && 2 <= Math.max(...bedroom))) {
+      const target = pyRound(median(bedroom));
+      out.push({ setting: "sleep_speed", current: SPEEDS[2], target: SPEEDS[target], unit: "", observations: bedroom.length });
+    }
+    return out;
+  }
+
+  function draw() {
+    for (const room of ["bedroom", "living"]) {
+      const list = box.querySelector(`[data-days="${room}"]`);
+      list.replaceChildren(...dates.map((date, k) => {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        const v = votes[room][k];
+        if (v) button.dataset.vote = v;
+        button.innerHTML = `${date.getDate()}<span>${DAY[date.getDay()]}</span>`;
+        const what = room === "bedroom" ? { down: "turned down to low" } : { down: "turned up to medium", up: "turned off" };
+        button.setAttribute("aria-label", `${date.toDateString()}: ${v ? what[v] : "no correction"}`);
+        button.setAttribute("aria-pressed", String(Boolean(v)));
+        button.addEventListener("click", () => {
+          const order = room === "bedroom" ? [null, "down"] : [null, "down", "up"];
+          votes[room][k] = order[(order.indexOf(v) + 1) % order.length];
+          draw();
+        });
+        li.append(button);
+        return li;
+      }));
+    }
+    const found = suggestions();
+    const say = box.querySelector("[data-vote-say]");
+    const yaml = box.querySelector("[data-vote-yaml]");
+    const counts = { bedroom: votes.bedroom.filter(Boolean).length, living: votes.living.filter(Boolean).length };
+    const mixed = votes.living.includes("down") && votes.living.includes("up");
+    say.textContent = found.length
+      ? `${found.length === 1 ? "One suggestion" : `${found.length} suggestions`}. Nothing is changed until you change it in the room's form.`
+      : `No suggestion yet: ${counts.bedroom} bedroom and ${counts.living} living room date${counts.living === 1 ? "" : "s"}${mixed ? ", and the living room's corrections point both ways" : ""}. Each needs 3 dates in one direction.`;
+    yaml.textContent = [`state: ${found.length}`, found.length ? "suggestions:" : "suggestions: []",
+      ...found.map((s) => `  - {setting: ${s.setting}, current: ${s.current}, target: ${s.target}, unit: "${s.unit}", observations: ${s.observations}}`)].join("\n");
+  }
+  box.querySelector("[data-vote-clear]").addEventListener("click", () => {
+    votes.bedroom.fill(null);
+    votes.living.fill(null);
+    draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
