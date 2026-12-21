@@ -1,0 +1,150 @@
+name: Scan TestFlight
+# Pushing a tag named scan-v* archives Home Aware Scan, signs it with the team's
+# cloud-managed distribution certificate and uploads it to TestFlight.
+#
+# - The testflight environment only accepts scan-v* tags. A tag runs the workflow
+#   file at its own commit, so tag only commits that were reviewed.
+# - A tag on a commit that is on main uploads. A tag on any other commit signs
+#   but uploads nothing. This is decided when the run starts, so re-running an old
+#   run whose commit has since reached main uploads it.
+# - The build number is this workflow's run number. A re-run keeps its number, so
+#   after an upload that may have reached Apple, push a new tag instead.
+# - Push one tag at a time: GitHub keeps only one pending run per concurrency group.
+on:
+  push:
+    tags: ['scan-v*']
+permissions:
+  contents: read
+concurrency:
+  group: scan-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    runs-on: macos-latest
+    environment: testflight
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Release steps stay unwrapped on purpose: they must run every time and the
+      # upload has a side effect, so a stoop skip would be wrong here.
+      - name: Decide whether this tag may upload
+        id: gate
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          status=0
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || status=$?
+          case "$status" in
+            0) echo 'upload=true' >> "$GITHUB_OUTPUT" ;;
+            1)
+              echo 'upload=false' >> "$GITHUB_OUTPUT"
+              echo "::notice::$GITHUB_SHA is not on main, so this run signs the build but uploads nothing"
+              ;;
+            *)
+              echo "::error::could not decide whether $GITHUB_SHA is on main (git exit $status)"
+              exit 1
+              ;;
+          esac
+      - name: Show the toolchain
+        run: xcodebuild -version
+      - name: Archive without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -project atlas/ios/HomeAwareScan.xcodeproj -scheme HomeAwareScan \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/HomeAwareScan.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO archive
+      - name: Check the archive before it is signed
+        run: |
+          set -euo pipefail
+          app="$(find "$RUNNER_TEMP/HomeAwareScan.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)"
+          test -n "$app"
+          plist="$app/Info.plist"
+          expect() { # name, actual, wanted
+            if [ "$2" != "$3" ]; then echo "::error::$1 is '$2', expected '$3'"; exit 1; fi
+          }
+          expect CFBundleIdentifier "$(plutil -extract CFBundleIdentifier raw "$plist")" io.github.jwaldrip.homeaware.scan
+          expect CFBundleVersion "$(plutil -extract CFBundleVersion raw "$plist")" "$GITHUB_RUN_NUMBER"
+          expect ITSAppUsesNonExemptEncryption "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" false
+          expect CFBundleIconName "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist")" AppIcon
+          expect UIRequiredDeviceCapabilities "$(plutil -extract UIRequiredDeviceCapabilities json -o - "$plist")" '["arm64"]'
+          expect MinimumOSVersion "$(plutil -extract MinimumOSVersion raw "$plist")" 17.0
+          plutil -extract 'UISupportedInterfaceOrientations~ipad' json -o - "$plist" > /dev/null
+          test -f "$app/Assets.car"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          printf 'version %s (%s)\n' "$(plutil -extract CFBundleShortVersionString raw "$plist")" "$GITHUB_RUN_NUMBER"
+      - name: Sign and export or upload
+        id: sign
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          UPLOAD: ${{ steps.gate.outputs.upload }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          key="$keydir/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$key"
+          unset ASC_API_KEY_P8
+          destination=export
+          if [ "$UPLOAD" = true ]; then destination=upload; fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${destination}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/HomeAwareScan.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "destination=$destination"
+      - name: Check the signed app
+        if: steps.gate.outputs.upload != 'true'
+        run: |
+          set -euo pipefail
+          ipa="$(ls -1 "$RUNNER_TEMP"/export/*.ipa | head -1)"
+          mkdir "$RUNNER_TEMP/ipa" && unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+          app="$(find "$RUNNER_TEMP/ipa/Payload" -maxdepth 1 -name '*.app' | head -1)"
+          codesign --verify --deep --strict "$app"
+          codesign -dvv "$app" 2>&1 | grep -E 'Identifier|Authority|TeamIdentifier'
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption; do
+            printf '%s = ' "$k"; plutil -extract "$k" raw "$app/Info.plist"
+          done
+      - name: Summarize
+        if: always()
+        env:
+          UPLOAD: ${{ steps.gate.outputs.upload }}
+          SIGN_OUTCOME: ${{ steps.sign.outcome }}
+        run: |
+          case "${UPLOAD:-}" in
+            true) requested=upload ;;
+            false) requested='signing dry run' ;;
+            *) requested='not decided' ;;
+          esac
+          {
+            echo "### Scan TestFlight"
+            echo "- tag: \`$GITHUB_REF_NAME\` at \`${GITHUB_SHA:0:8}\`"
+            echo "- build number: $GITHUB_RUN_NUMBER"
+            echo "- requested: $requested"
+            echo "- signing and export step: ${SIGN_OUTCOME:-not run}"
+          } >> "$GITHUB_STEP_SUMMARY"
