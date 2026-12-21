@@ -44,6 +44,15 @@ To drive the app without touch input, launch it on a simulator with `-HomeAwareS
 
 Set `HASCAN_FIXTURE_DIR` when running `swift test` to write the synthetic `.hascan` folder and ZIP there.
 
+## Ship a TestFlight build
+
+Push a tag named `scan-v<version>`, for example `scan-v0.5.0`, on a commit that is on `main`. The `Scan TestFlight` workflow archives the app, checks the bundle, signs it with Apple's cloud-managed distribution signing and uploads it. The build number is the workflow's run number. Once Apple has processed the build, internal testers can install it from TestFlight.
+
+- A tag on a commit that is not on `main` signs the app but uploads nothing, which makes it a safe way to test a change to the workflow itself.
+- Push one tag at a time. To retry, push a new tag: re-running a run keeps its build number.
+- The workflow reads four secrets from the `testflight` environment, which only accepts `scan-v*` tags: an Admin App Store Connect API key (Apple requires Admin for cloud signing from a key), its key ID, the issuer ID and the team ID.
+- Internal testers are App Store Connect users added to the app's internal group in TestFlight.
+
 ## Not proven here
 
 Capture on a real LiDAR device, RoomPlan output on real rooms, whether RoomPlan's own session delivers scene depth, and light identification against a real Home Assistant have not been run. The simulator and tests cover the synthetic path, the conversion contract and the decision logic only.
